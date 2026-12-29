@@ -2,15 +2,12 @@ name: 🐵 Daily Reel
 
 on:
   schedule:
-    # GitHub starts scheduled runs three to five hours late, so each cron fires
+    # GitHub starts scheduled runs three to five hours late, so the cron fires
     # 5h30 BEFORE its slot. The render happens whenever GitHub gets to it; the
-    # post itself waits for the slot (factory/slot.mjs). Four a day: a trial of
-    # two a day (Oct 4 and 5, alongside other changes) coincided with reach
-    # falling about 5x, so the schedule the account grew on is back. Slots, in IST:
-    - cron: "30 21 * * *"  # 08:30 IST  morning commute
+    # post itself waits for the slot (factory/slot.mjs). One a day, at midday:
+    # midday and morning posts beat evening and night ones (12 of 45 over 1,000
+    # views against 1 of 31).
     - cron: "0 2 * * *"    # 13:00 IST  lunch
-    - cron: "0 8 * * *"    # 19:00 IST  evening peak
-    - cron: "0 12 * * *"   # 23:00 IST  late-night scroll
   workflow_dispatch:
     inputs:
       topic:
@@ -81,14 +78,18 @@ jobs:
           echo "SLOT=$SLOT" >> "$GITHUB_ENV"
           echo "this run posts at $SLOT"
           # out/ is gitignored, so the channel's memory lives on the reels branch
-          git fetch -q origin reels || true
+          git fetch -q origin reels
           git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/history.json"
           echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json" >> "$GITHUB_ENV"
+          # what the API has cost so far; the run stops if this cannot be read
+          node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
+          echo "MEDIAMONKEY_LEDGER=$RUNNER_TEMP/spend.json" >> "$GITHUB_ENV"
+          echo "MEDIAMONKEY_RUN_ID=${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_ENV"
           echo "memory: $(node -e "console.log(require('$RUNNER_TEMP/history.json').length)") published reels"
 
       - name: Render reel
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}   # read-only here: ranks categories by real views
           MEDIAMONKEY_FFPROBE: /usr/bin/ffprobe
         run: |
@@ -103,6 +104,14 @@ jobs:
           REEL=$(find out -name reel.mp4 -newer package.json | head -1)
           echo "REEL=$REEL" >> "$GITHUB_ENV"
           echo "SLUG=$(basename $(dirname $REEL))" >> "$GITHUB_ENV"
+
+      - name: Save spend ledger
+        # runs even when the render failed or this is a dry run, and before
+        # anything is uploaded: if it cannot be saved, nothing is published
+        if: always() && env.MEDIAMONKEY_LEDGER != ''
+        run: |
+          factory/push-state.sh "spend: $MEDIAMONKEY_RUN_ID" \
+            'node "$REPO/factory/state.mjs" ledger-save state/spend.json "$MEDIAMONKEY_LEDGER" "$MEDIAMONKEY_RUN_ID"'
 
       - name: Keep reel as workflow artifact
         uses: actions/upload-artifact@v4
