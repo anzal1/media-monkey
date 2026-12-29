@@ -5,7 +5,7 @@
 import sys, os, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
-import kit, rooms, toon, paid_twice
+import kit, rooms, toon, paid_twice, director
 SHOTS = {**rooms.SHOTS, **toon.SHOTS, **paid_twice.SHOTS}
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
@@ -20,7 +20,7 @@ ap.add_argument('--out', required=True)
 a = ap.parse_args(argv)
 
 sc = kit.reset()
-pose = SHOTS[a.shot]()
+pose = SHOTS[a.shot]() if a.shot in SHOTS else director.play(a.shot)   # any other name is a story in stories/
 r, cy = sc.render, None
 r.engine = 'CYCLES'; cy = sc.cycles
 if a.gpu:

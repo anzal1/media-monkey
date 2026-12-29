@@ -1,0 +1,68 @@
+{
+ "duration": 28.069,
+ "lines": [
+  {
+   "id": "s1",
+   "say": "You bought the last seat. So did someone else.",
+   "wav": "s1.cut.wav",
+   "start": 0.3,
+   "end": 2.366
+  },
+  {
+   "id": "s2",
+   "say": "Same seat, same second, two tickets.",
+   "wav": "s2.cut.wav",
+   "start": 2.816,
+   "end": 4.8
+  },
+  {
+   "id": "s3",
+   "say": "Both phones asked if 14C was free.",
+   "wav": "s3.cut.wav",
+   "start": 5.5,
+   "end": 7.766
+  },
+  {
+   "id": "s4",
+   "say": "Both heard yes, because neither had paid yet.",
+   "wav": "s4.cut.wav",
+   "start": 8.066,
+   "end": 10.367
+  },
+  {
+   "id": "s5",
+   "say": "Both paid. The second sale wrote over the first.",
+   "wav": "s5.cut.wav",
+   "start": 10.667,
+   "end": 13.289
+  },
+  {
+   "id": "s6",
+   "say": "So lock the seat the moment you check it.",
+   "wav": "s6.cut.wav",
+   "start": 13.589,
+   "end": 15.404
+  },
+  {
+   "id": "s7",
+   "say": "The second buyer waits, then sees sold.",
+   "wav": "s7.cut.wav",
+   "start": 15.704,
+   "end": 17.779
+  },
+  {
+   "id": "s8",
+   "say": "But by default, a plain read locks nothing, even in a transaction. Write select for update.",
+   "wav": "s8.cut.wav",
+   "start": 18.229,
+   "end": 23.727
+  },
+  {
+   "id": "s9",
+   "say": "That race is a race condition. The fix is a row lock.",
+   "wav": "s9.cut.wav",
+   "start": 24.027,
+   "end": 27.169
+  }
+ ]
+}

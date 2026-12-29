@@ -121,7 +121,7 @@ class Actor:
     and only when their numbers change, so it can be called on every frame."""
     REST = dict(L=(-.20, -.13, .06), R=(.20, -.13, .06), Lpose='fist', Rpose='fist', Lrot=(0, 0, 0), Rrot=(0, 0, 0))
 
-    def __init__(self, name='a', hoodie=(.030, .036, .050), hair=(.055, .026, .014), strings=COL['orange'], eye=(.34, .13, .03), glasses=False, visor=None):
+    def __init__(self, name='a', hoodie=(.030, .036, .050), hair=(.055, .026, .014), strings=COL['orange'], eye=(.34, .13, .03), glasses=False, visor=None, phones=False):
         self.name, self.made, self.keys = name, {}, {}
         self.root = root = empty('actor-' + name)
         COL['h' + name] = hoodie
@@ -165,6 +165,11 @@ class Actor:
                 tube([c + Vector((.052 * math.cos(q / 20 * 2 * math.pi), .010 * abs(math.cos(q / 20 * 2 * math.pi)) , .050 * math.sin(q / 20 * 2 * math.pi))) for q in range(22)], .0034, gm, head)
             tube([(-.010, -.205, .034), (0, -.211, .040), (.010, -.205, .034)], .0034, gm, head)
             for sx in (-1, 1): tube([(sx * .108, -.196, .034), (sx * .17, -.12, .036), (sx * .195, -.01, .034)], .0034, gm, head)
+        if phones:
+            bandm, pad = plain('phoneband', (.90, .84, .70), .35, coat=.6), plain('phonepad', (.80, .22, .04), .4, coat=.5)
+            tube([(.206 * math.sin(a), .010, .012 + .214 * math.cos(a)) for a in [(-1.45 + 2.9 * i / 18) for i in range(19)]], .0125, bandm, head)
+            for sx in (-1, 1):
+                ball(.066, (sx * .218, .004, .008), pad, head, (.46, .86, 1.05), seg=44); ball(.046, (sx * .240, .002, .008), bandm, head, (.34, .86, 1.05), seg=36)
         if visor:
             vm = plain('visor', visor, .25, coat=.8)
             band = lathe([(.187, -.012), (.192, 0), (.187, .012)], vm, head, (0, .004, .108), seg=80); band.rotation_euler = (.16, 0, 0)
@@ -322,7 +327,7 @@ def paper(lines, w, h, parent=None, size=.05, name='slip'):
     return root
 
 
-def terminal(parent=None, label='PAY'):
+def terminal(parent=None, label='PAY', col=(.05, .50, .20)):
     """The card machine. Big, soft, and the button is the hero."""
     root = empty('terminal', parent=parent)
     body = plain('tbody', (.86, .80, .70), .32, coat=.5)
@@ -332,41 +337,78 @@ def terminal(parent=None, label='PAY'):
     for i in range(3):
         for j in range(2):
             box((.040, .028, .012), (-.055 + i * .055, -.010 - j * .040, .059), plain('tkey', (.55, .50, .43), .4, coat=.4), root, bevel=.006)
-    b = box((.165, .054, .022), (0, -.106, .064), plain('tpay', (.05, .50, .20), .28, coat=.8), root, bevel=.010)
+    b = box((.165, .054, .022), (0, -.106, .064), plain('tpay%s' % (col,), col, .28, coat=.8), root, bevel=.010)
     text(label, .036, plain('tink', (.97, .95, .88), .5), root, (0, -.120, .0755), FONT, extrude=.0006)
     return root
 
 
-def shop(seed=2):
-    """A corner shop at four in the afternoon: low sun, warm wood, shelves out of focus."""
+JAM = [(.75, .16, .07), (.85, .48, .10), (.10, .35, .33), (.80, .68, .46), (.30, .10, .07), (.55, .60, .30)]
+# wall, counter wood, back panel, things on the shelf, sun, rims, how much daylight is left
+ROOMS = {
+    'shop':    dict(wall=(.13, .27, .24), top=(.42, .20, .08), panel=(.20, .085, .035), goods='jars', cols=JAM, sun=(1, .80, .56), rim=(1, .66, .36), rim2=(.65, .90, 1)),
+    'library': dict(wall=(.26, .075, .050), top=(.30, .13, .055), panel=(.13, .050, .022), goods='books', cols=[(.05, .17, .16), (.62, .38, .11), (.70, .60, .42), (.07, .10, .22), (.40, .07, .04), (.16, .22, .09)], sun=(1, .74, .46), rim=(1, .60, .30), rim2=(1, .84, .62)),
+    'post':    dict(wall=(.55, .33, .10), top=(.40, .21, .10), panel=(.045, .11, .17), goods='parcels', cols=[(.46, .27, .13), (.55, .35, .18), (.38, .21, .10), (.68, .55, .36), (.60, .12, .05), (.06, .17, .26)], sun=(1, .86, .66), rim=(1, .72, .42), rim2=(.60, .82, 1)),
+    'cafe':    dict(wall=(.60, .30, .24), top=(.50, .30, .16), panel=(.10, .25, .23), goods='cups', cols=[(.82, .76, .64), (.10, .34, .32), (.80, .42, .10), (.70, .20, .12), (.75, .62, .40)], sun=(1, .88, .72), rim=(1, .74, .50), rim2=(.72, .92, 1)),
+    'servers': dict(wall=(.025, .055, .105), top=(.17, .20, .25), panel=(.030, .045, .075), goods='racks', cols=[(.05, .06, .08)], sun=(1, .84, .66), rim=(1, .50, .20), rim2=(.30, .72, 1)),
+}
+
+
+def shop(seed=2, room='shop'):
+    """One counter, five rooms: warm light in front, a full wall out of focus behind."""
+    q = ROOMS[room]
     r = random.Random(seed)
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w
     try: w.use_nodes = True
     except Exception: pass
     next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.30, .24, .20, 1)
-    wall = plain('wall', (.13, .27, .24), .8)
+    wall = plain('wall', q['wall'], .8)
     box((7, .1, 4), (0, 2.6, 1.2), wall, bevel=0); box((.1, 7, 4), (-2.6, 0, 1.2), wall, bevel=0)
-    wd = wood()
-    box((6, .06, 1.1), (0, 2.50, -.75), wood((.20, .085, .035), 'panel'), bevel=.01)
-    for z in (-.05, .42, .89, 1.36):
-        box((4.6, .30, .045), (.3, 2.36, z), wd, bevel=.008)
-        x = -1.9
-        while x < 2.5:
-            k = r.random(); hh = r.uniform(.14, .30); ww = r.uniform(.07, .15)
-            col = r.choice([(.75, .16, .07), (.85, .48, .10), (.10, .35, .33), (.80, .68, .46), (.30, .10, .07), (.55, .60, .30)])
-            m = plain('good%s' % (col,), col, .4, coat=.4)
-            if k < .55: lathe([(0, 0), (ww * .5, 0), (ww * .5, hh * .75), (ww * .30, hh * .86), (ww * .30, hh), (0, hh)], m, None, (x, 2.32, z + .023), seg=28)
-            else: box((ww, .16, hh), (x, 2.32, z + .023 + hh / 2), m, bevel=.008)
-            x += ww + r.uniform(.02, .09)
+    wd = wood() if room != 'servers' else plain('rail', (.09, .11, .14), .35, coat=.4)
+    box((6, .06, 1.1), (0, 2.50, -.75), wood(q['panel'], 'panel'), bevel=.01)
+    box((8, 7, .05), (0, 0, -1.30), wood(q['panel'], 'panel'), bevel=0)   # a floor, or the sky shows under the counter's edge
+    if q['goods'] == 'racks':
+        shell, face = plain('rack', (.035, .042, .055), .35, coat=.5), plain('unit', (.070, .085, .110), .30, coat=.4)
+        for x in (-1.9, -1.1, -.3, .5, 1.3, 2.1):
+            box((.74, .5, 2.6), (x, 2.34, .75), shell, bevel=.02)
+            for j in range(13):
+                z = -.38 + j * .185
+                box((.64, .03, .145), (x, 2.08, z), face, bevel=.008)
+                for k in range(5):
+                    if r.random() < .8: ball(.016, (x - .24 + k * .060, 2.055, z + .025), r.choice([glow('ledg', (.25, 1, .55), 9), glow('ledb', (.25, .65, 1), 9), glow('ledo', (1, .45, .12), 9)]), seg=10)
+                if r.random() < .5: box((.20, .012, .040), (x + .17, 2.06, z), glow('strip', (.25, .60, 1), 2.2), bevel=0)
+    else:
+        for z in (-.05, .42, .89, 1.36):
+            box((4.6, .30, .045), (.3, 2.36, z), wd, bevel=.008)
+            x = -1.9
+            while x < 2.5:
+                k = r.random(); hh = r.uniform(.14, .30); ww = r.uniform(.07, .15)
+                col = r.choice(q['cols'])
+                m = plain('good%s' % (col,), col, .4, coat=.4)
+                g, z0 = q['goods'], z + .023
+                if g == 'jars' and k < .55 or g == 'cups' and k < .30: lathe([(0, 0), (ww * .5, 0), (ww * .5, hh * .75), (ww * .30, hh * .86), (ww * .30, hh), (0, hh)], m, None, (x, 2.32, z0), seg=28)
+                elif g == 'cups':
+                    ww = r.uniform(.10, .14); n = r.choice((1, 2, 3))
+                    for c in range(n): lathe([(0, 0), (ww * .32, 0), (ww * .50, .085), (ww * .46, .085), (ww * .28, .01)], m, None, (x, 2.32, z0 + c * .060), seg=28)
+                elif g == 'books':
+                    ww = r.uniform(.035, .075); hh = r.uniform(.24, .36)
+                    o = box((ww, .20, hh), (x, 2.30, z0 + hh / 2), m, bevel=.006)
+                    if k < .10: o.rotation_euler = (0, .16, 0); x += .05
+                    if k > .55: box((ww * 1.02, .19, .012), (x, 2.292, z0 + hh * .80), metal('brass', .35), bevel=0)
+                elif g == 'parcels':
+                    ww = r.uniform(.14, .27); hh = r.uniform(.12, .30)
+                    box((ww, .22, hh), (x, 2.30, z0 + hh / 2), m, bevel=.010)
+                    if k < .75: box((.022, .225, hh * 1.005), (x + ww * .12, 2.30, z0 + hh / 2), plain('tie', (.80, .68, .48), .7), bevel=0)
+                else: box((ww, .16, hh), (x, 2.32, z0 + hh / 2), m, bevel=.008)
+                x += ww + (r.uniform(.002, .008) if g == 'books' else r.uniform(.02, .09))
     for i, (x, y) in enumerate(((-1.1, 1.5), (.35, 1.75), (1.5, 1.4))):
         ball(.085, (x, y, 1.42), glow('lampw', (1, .72, .40), 14), seg=24)
         lathe([(.03, .16), (.05, .12), (.20, .0), (.19, -.01), (.03, .10)], metal('brass', .30), None, (x, y, 1.45), seg=40)
-    box((3.4, 1.5, .07), (0, -.79, -.09), wood((.42, .20, .08), 'counter'), bevel=.018)
-    area((-2.3, -1.6, 2.1), (0, 0, .4), 1.1, 95, (1, .80, .56), 'sun', spread=2.2)
+    box((3.4, 1.5, .07), (0, -.79, -.09), wood(q['top'], 'counter'), bevel=.018)
+    area((-2.3, -1.6, 2.1), (0, 0, .4), 1.1, 95, q['sun'], 'sun', spread=2.2)
     area((2.2, -2.0, 1.4), (0, 0, .4), 2.4, 26, (.72, .86, 1), 'sky')
-    area((1.3, 1.5, 1.5), (0, 0, .5), .7, 60, (1, .66, .36), 'rim')
-    area((-1.3, 1.4, 1.4), (0, 0, .5), .7, 34, (.65, .90, 1), 'rim2')
-    area((0, 1.2, 2.2), (.2, 2.4, .6), 1.6, 42, (1, .74, .46), 'shelves')
+    area((1.3, 1.5, 1.5), (0, 0, .5), .7, 60, q['rim'], 'rim')
+    area((-1.3, 1.4, 1.4), (0, 0, .5), .7, 34, q['rim2'], 'rim2')
+    area((0, 1.2, 2.2), (.2, 2.4, .6), 1.6, 42 if room != 'servers' else 26, (1, .74, .46) if room != 'servers' else (.55, .75, 1), 'shelves')
 
 
 def shot_oops():

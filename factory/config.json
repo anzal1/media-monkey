@@ -87,6 +87,7 @@
   "handle": "",
   "wordsPerSecond": 2.62,
   "llm": {
+    "story": { "model": "claude-opus-5-5", "effort": "high", "maxTokens": 24000 },
     "topics": {
       "model": "claude-haiku-5-5",
       "effort": "low",

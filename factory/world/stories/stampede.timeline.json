@@ -1,0 +1,61 @@
+{
+ "duration": 22.553,
+ "lines": [
+  {
+   "id": "s1",
+   "say": "At noon, one saved price expired.",
+   "wav": "s1.cut.wav",
+   "start": 0.3,
+   "end": 2.416
+  },
+  {
+   "id": "s2",
+   "say": "So everyone asked the kitchen at once.",
+   "wav": "s2.cut.wav",
+   "start": 2.716,
+   "end": 4.51
+  },
+  {
+   "id": "s3",
+   "say": "A thousand people, all with the same question.",
+   "wav": "s3.cut.wav",
+   "start": 5.06,
+   "end": 7.39
+  },
+  {
+   "id": "s4",
+   "say": "And the database answered it a thousand times.",
+   "wav": "s4.cut.wav",
+   "start": 7.69,
+   "end": 10.054
+  },
+  {
+   "id": "s5",
+   "say": "Instead, let one person ask. Everyone else waits a second.",
+   "wav": "s5.cut.wav",
+   "start": 10.504,
+   "end": 13.824
+  },
+  {
+   "id": "s6",
+   "say": "One fresh answer comes back, and everybody shares it.",
+   "wav": "s6.cut.wav",
+   "start": 14.174,
+   "end": 16.865
+  },
+  {
+   "id": "s7",
+   "say": "And never let every price run out at the same minute.",
+   "wav": "s7.cut.wav",
+   "start": 17.215,
+   "end": 19.627
+  },
+  {
+   "id": "s8",
+   "say": "That rush is called a cache stampede.",
+   "wav": "s8.cut.wav",
+   "start": 20.027,
+   "end": 21.653
+  }
+ ]
+}

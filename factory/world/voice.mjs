@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { synthSegments } from '../tts.mjs';
 const [file, out] = process.argv.slice(2);
 const story = JSON.parse(fs.readFileSync(file, 'utf8'));
+if (story.shots) story.lines = story.shots.map((x, i) => ({ id: `s${i + 1}`, say: x.say, after: x.after }));   // one line to a shot
 fs.mkdirSync(out, { recursive: true });
 const made = await synthSegments(story.lines.map((l) => ({ id: l.id, text: l.say })), out, { voice: story.voice || undefined, speed: story.speed });
 let t = story.lead ?? 0.3;

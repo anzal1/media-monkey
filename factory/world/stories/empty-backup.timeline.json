@@ -1,0 +1,68 @@
+{
+ "duration": 27.17,
+ "lines": [
+  {
+   "id": "s1",
+   "say": "You deleted the orders table by mistake.",
+   "wav": "s1.cut.wav",
+   "start": 0.3,
+   "end": 2.38
+  },
+  {
+   "id": "s2",
+   "say": "No panic. A backup ran every single night.",
+   "wav": "s2.cut.wav",
+   "start": 2.68,
+   "end": 5.149
+  },
+  {
+   "id": "s3",
+   "say": "So you restore last night's copy. It's empty.",
+   "wav": "s3.cut.wav",
+   "start": 5.449,
+   "end": 7.914
+  },
+  {
+   "id": "s4",
+   "say": "So is every copy before it.",
+   "wav": "s4.cut.wav",
+   "start": 8.614,
+   "end": 10.112
+  },
+  {
+   "id": "s5",
+   "say": "The job had been failing for months, and saving almost nothing.",
+   "wav": "s5.cut.wav",
+   "start": 10.812,
+   "end": 14.109
+  },
+  {
+   "id": "s6",
+   "say": "It even emailed a warning. The email bounced.",
+   "wav": "s6.cut.wav",
+   "start": 14.559,
+   "end": 17.132
+  },
+  {
+   "id": "s7",
+   "say": "So restore one every week to a spare server, and count the orders.",
+   "wav": "s7.cut.wav",
+   "start": 17.432,
+   "end": 20.937
+  },
+  {
+   "id": "s8",
+   "say": "Because a backup nobody has opened is only a hope.",
+   "wav": "s8.cut.wav",
+   "start": 21.237,
+   "end": 24.049
+  },
+  {
+   "id": "s9",
+   "say": "That habit is called a restore test.",
+   "wav": "s9.cut.wav",
+   "start": 24.499,
+   "end": 26.27
+  }
+ ]
+}

@@ -1,0 +1,438 @@
+{
+ "slug": "empty-backup",
+ "hook": "THE BACKUP WAS EMPTY.",
+ "title": "The backup ran every night and saved nothing",
+ "caption": "A backup job can run every night and save almost nothing. In 2017 GitLab found its database backups were only a few bytes, and the failure emails had bounced. When did you last restore one of yours?",
+ "tags": [
+  "backups",
+  "databases",
+  "devops",
+  "sre",
+  "reliability"
+ ],
+ "source": "https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/",
+ "room": "servers",
+ "other": {
+  "hoodie": "plum",
+  "wears": "glasses"
+ },
+ "shots": [
+  {
+   "say": "You deleted the orders table by mistake.",
+   "frame": "kid",
+   "machine": {
+    "button": "DELETE",
+    "screen": "1204",
+    "bad": false,
+    "changes": [
+     {
+      "on": "deleted",
+      "screen": "0",
+      "bad": true
+     }
+    ]
+   },
+   "cards": [],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "calm",
+     "look": "down",
+     "do": "rest"
+    },
+    {
+     "who": "kid",
+     "on": "deleted",
+     "face": "busy",
+     "look": "down",
+     "do": "press"
+    },
+    {
+     "who": "kid",
+     "on": "mistake",
+     "face": "caught",
+     "look": "camera",
+     "do": "rest"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "No panic. A backup ran every single night.",
+   "frame": "other",
+   "cards": [],
+   "things": [
+    {
+     "kind": "box",
+     "n": 5,
+     "layout": "row",
+     "on": "every single night",
+     "label": "BACKUP"
+    }
+   ],
+   "beats": [
+    {
+     "who": "other",
+     "on": "start",
+     "face": "calm",
+     "look": "camera",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "No panic",
+     "face": "talk",
+     "look": "camera",
+     "do": "stop"
+    },
+    {
+     "who": "other",
+     "on": "night",
+     "face": "proud",
+     "look": "down",
+     "do": "rest"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "So you restore last night's copy. It's empty.",
+   "frame": "kid",
+   "push": "empty",
+   "machine": {
+    "button": "LOAD",
+    "screen": "LOADING",
+    "bad": false,
+    "changes": [
+     {
+      "on": "empty",
+      "screen": "EMPTY",
+      "bad": true
+     }
+    ]
+   },
+   "cards": [],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "wait",
+     "look": "down",
+     "do": "rest"
+    },
+    {
+     "who": "kid",
+     "on": "restore",
+     "face": "grin",
+     "look": "down",
+     "do": "press"
+    },
+    {
+     "who": "kid",
+     "on": "empty",
+     "face": "horror",
+     "look": "camera",
+     "do": "cheeks"
+    }
+   ],
+   "after": 0.7
+  },
+  {
+   "say": "So is every copy before it.",
+   "frame": "both",
+   "cards": [],
+   "things": [
+    {
+     "kind": "box",
+     "n": 8,
+     "layout": "pile",
+     "on": "every copy",
+     "label": "EMPTY"
+    }
+   ],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "horror",
+     "look": "other",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "start",
+     "face": "wait",
+     "look": "down",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "every copy",
+     "face": "sad",
+     "look": "other",
+     "do": "shrug"
+    },
+    {
+     "who": "kid",
+     "on": "before it",
+     "face": "sad",
+     "look": "down",
+     "do": "rest"
+    }
+   ],
+   "after": 0.7
+  },
+  {
+   "say": "The job had been failing for months, and saving almost nothing.",
+   "frame": "kid",
+   "cards": [
+    {
+     "by": "kid",
+     "on": "start",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "BACKUP JOB",
+       "size": "big",
+       "colour": "ink"
+      },
+      {
+       "text": "EVERY NIGHT",
+       "size": "normal",
+       "colour": "green"
+      }
+     ],
+     "stamp": {
+      "text": "FAILED",
+      "colour": "red",
+      "on": "failing"
+     }
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "proud",
+     "look": "card"
+    },
+    {
+     "who": "kid",
+     "on": "failing",
+     "face": "huh",
+     "look": "card"
+    },
+    {
+     "who": "kid",
+     "on": "almost nothing",
+     "face": "sad",
+     "look": "camera"
+    }
+   ],
+   "after": 0.45
+  },
+  {
+   "say": "It even emailed a warning. The email bounced.",
+   "frame": "both",
+   "fly": {
+    "on": "emailed",
+    "text": "FAILED",
+    "caught": false
+   },
+   "cards": [],
+   "things": [
+    {
+     "kind": "phone",
+     "n": 1,
+     "layout": "row",
+     "on": "start"
+    }
+   ],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "busy",
+     "look": "down",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "start",
+     "face": "talk",
+     "look": "other",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "bounced",
+     "face": "stern",
+     "look": "other",
+     "do": "point"
+    },
+    {
+     "who": "kid",
+     "on": "bounced",
+     "face": "caught",
+     "look": "camera",
+     "do": "rest"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "So restore one every week to a spare server, and count the orders.",
+   "frame": "other",
+   "cards": [],
+   "things": [
+    {
+     "kind": "server",
+     "n": 1,
+     "layout": "row",
+     "on": "spare server"
+    }
+   ],
+   "beats": [
+    {
+     "who": "other",
+     "on": "start",
+     "face": "calm",
+     "look": "camera",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "every week",
+     "face": "talk",
+     "look": "camera",
+     "do": "wag"
+    },
+    {
+     "who": "other",
+     "on": "count the orders",
+     "face": "stern",
+     "look": "down",
+     "do": "think"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "Because a backup nobody has opened is only a hope.",
+   "frame": "both",
+   "cards": [
+    {
+     "by": "other",
+     "on": "start",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "BACKUP",
+       "size": "big",
+       "colour": "ink"
+      }
+     ],
+     "stamp": {
+      "text": "UNTESTED",
+      "colour": "orange",
+      "on": "opened"
+     }
+    },
+    {
+     "by": "kid",
+     "on": "hope",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "HOPE",
+       "size": "big",
+       "colour": "ink"
+      }
+     ]
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "other",
+     "on": "start",
+     "face": "stern",
+     "look": "card",
+     "do": "rest"
+    },
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "huh",
+     "look": "other",
+     "do": "rest"
+    },
+    {
+     "who": "other",
+     "on": "opened",
+     "face": "talk",
+     "look": "other",
+     "do": "wag"
+    },
+    {
+     "who": "kid",
+     "on": "hope",
+     "face": "caught",
+     "look": "camera",
+     "do": "rest"
+    }
+   ],
+   "after": 0.45
+  },
+  {
+   "say": "That habit is called a restore test.",
+   "frame": "kid",
+   "cards": [
+    {
+     "by": "kid",
+     "on": "start",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "RESTORE",
+       "size": "big",
+       "colour": "ink"
+      },
+      {
+       "text": "TEST",
+       "size": "big",
+       "colour": "green"
+      }
+     ]
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "proud",
+     "look": "card"
+    },
+    {
+     "who": "kid",
+     "on": "called",
+     "face": "beam",
+     "look": "camera"
+    },
+    {
+     "who": "kid",
+     "on": "test",
+     "face": "wink",
+     "look": "camera"
+    }
+   ],
+   "after": 0.9
+  }
+ ],
+ "topic": "the backup existed and nobody had ever opened it (untested restores)"
+}

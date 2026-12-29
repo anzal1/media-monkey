@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-${{ github.sha }}
+  group: world   # one film at a time; the next one waits
+  cancel-in-progress: false
 
 jobs:
   plan:
@@ -31,7 +32,7 @@ jobs:
     timeout-minutes: 150
     strategy:
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]   # 16 of the account's 20 machines, so other repos keep moving
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,12 +45,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
           pip install -q bpy==5.2.6
-      - name: Render every 20th frame
+      - name: Render every 16th frame
         env:
           SHOT: ${{ needs.plan.outputs.shot }}
           FRAMES: ${{ needs.plan.outputs.frames }}
           ARGS: ${{ needs.plan.outputs.args }}
-        run: python factory/world/render.py --shot "$SHOT" --frames "$FRAMES" --step 20 --offset ${{ matrix.part }} $ARGS --out frames | grep --line-buffered -E "FRAME|Error"
+        run: python factory/world/render.py --shot "$SHOT" --frames "$FRAMES" --step 16 --offset ${{ matrix.part }} $ARGS --out frames | grep --line-buffered -E "FRAME|Error"
       - uses: actions/upload-artifact@v4
         with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 3 }
 

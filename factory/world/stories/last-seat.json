@@ -1,0 +1,503 @@
+{
+ "slug": "last-seat",
+ "hook": "ONE SEAT. TWO TICKETS.",
+ "title": "Two fans, one seat, the same second",
+ "caption": "Two people bought the last concert seat at the same moment, and both got a ticket. Both checked the seat, both saw free, and both wrote sold. Locking the row when you read it makes the second buyer wait their turn. Have you ever found a plain read where a locking read should have been?",
+ "tags": [
+  "concurrency",
+  "databases",
+  "postgres",
+  "locking",
+  "sql"
+ ],
+ "source": "PostgreSQL Documentation, Chapter 13.3 Explicit Locking, Row-Level Locks (SELECT FOR UPDATE): https://www.postgresql.org/docs/current/explicit-locking.html",
+ "room": "shop",
+ "other": {
+  "hoodie": "plum",
+  "wears": "glasses"
+ },
+ "shots": [
+  {
+   "say": "You bought the last seat. So did someone else.",
+   "frame": "kid",
+   "cards": [
+    {
+     "by": "kid",
+     "on": "start",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SEAT 14C",
+       "size": "big",
+       "colour": "ink"
+      },
+      {
+       "text": "LAST ONE",
+       "size": "normal",
+       "colour": "ink"
+      }
+     ],
+     "stamp": {
+      "text": "SOLD",
+      "colour": "green",
+      "on": "bought"
+     }
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "proud",
+     "look": "card"
+    },
+    {
+     "who": "kid",
+     "on": "bought",
+     "face": "beam",
+     "look": "camera"
+    },
+    {
+     "who": "kid",
+     "on": "else",
+     "face": "huh",
+     "look": "right"
+    }
+   ],
+   "after": 0.45
+  },
+  {
+   "say": "Same seat, same second, two tickets.",
+   "frame": "both",
+   "push": "two tickets",
+   "cards": [
+    {
+     "by": "kid",
+     "on": "start",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SEAT 14C",
+       "size": "big",
+       "colour": "ink"
+      }
+     ],
+     "stamp": {
+      "text": "SOLD",
+      "colour": "green",
+      "on": "start"
+     }
+    },
+    {
+     "by": "other",
+     "on": "same second",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SEAT 14C",
+       "size": "big",
+       "colour": "ink"
+      }
+     ],
+     "stamp": {
+      "text": "SOLD",
+      "colour": "green",
+      "on": "tickets"
+     }
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "grin",
+     "look": "card"
+    },
+    {
+     "who": "other",
+     "on": "start",
+     "face": "stern",
+     "look": "other"
+    },
+    {
+     "who": "kid",
+     "on": "same second",
+     "face": "huh",
+     "look": "other"
+    },
+    {
+     "who": "kid",
+     "on": "tickets",
+     "face": "horror",
+     "look": "camera"
+    }
+   ],
+   "after": 0.7
+  },
+  {
+   "say": "Both phones asked if 14C was free.",
+   "frame": "other",
+   "cards": [],
+   "things": [
+    {
+     "kind": "phone",
+     "n": 2,
+     "layout": "row",
+     "on": "Both phones",
+     "label": "14C?"
+    }
+   ],
+   "beats": [
+    {
+     "who": "other",
+     "on": "start",
+     "face": "calm",
+     "look": "camera"
+    },
+    {
+     "who": "other",
+     "on": "asked",
+     "face": "busy",
+     "look": "down"
+    },
+    {
+     "who": "other",
+     "on": "free",
+     "face": "talk",
+     "look": "camera",
+     "do": "wag"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "Both heard yes, because neither had paid yet.",
+   "frame": "both",
+   "cards": [
+    {
+     "by": "kid",
+     "on": "yes",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SEAT 14C",
+       "size": "normal",
+       "colour": "ink"
+      },
+      {
+       "text": "FREE",
+       "size": "big",
+       "colour": "green"
+      }
+     ]
+    },
+    {
+     "by": "other",
+     "on": "yes",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SEAT 14C",
+       "size": "normal",
+       "colour": "ink"
+      },
+      {
+       "text": "FREE",
+       "size": "big",
+       "colour": "green"
+      }
+     ]
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "wait",
+     "look": "other"
+    },
+    {
+     "who": "other",
+     "on": "start",
+     "face": "calm",
+     "look": "other"
+    },
+    {
+     "who": "kid",
+     "on": "yes",
+     "face": "beam",
+     "look": "card"
+    },
+    {
+     "who": "other",
+     "on": "yet",
+     "face": "stern",
+     "look": "camera",
+     "do": "wag"
+    },
+    {
+     "who": "kid",
+     "on": "yet",
+     "face": "caught",
+     "look": "camera"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "Both paid. The second sale wrote over the first.",
+   "frame": "kid",
+   "machine": {
+    "button": "BUY",
+    "screen": "FREE",
+    "bad": false,
+    "changes": [
+     {
+      "on": "paid",
+      "screen": "PAID",
+      "bad": false
+     },
+     {
+      "on": "wrote over",
+      "screen": "TAKEN",
+      "bad": true
+     }
+    ]
+   },
+   "cards": [],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "wait",
+     "look": "down"
+    },
+    {
+     "who": "kid",
+     "on": "paid",
+     "face": "proud",
+     "look": "down",
+     "do": "press"
+    },
+    {
+     "who": "kid",
+     "on": "wrote over",
+     "face": "huh",
+     "look": "camera",
+     "do": "shrug"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "So lock the seat the moment you check it.",
+   "frame": "other",
+   "cards": [],
+   "things": [
+    {
+     "kind": "lock",
+     "n": 1,
+     "layout": "row",
+     "on": "lock",
+     "label": "14C"
+    }
+   ],
+   "beats": [
+    {
+     "who": "other",
+     "on": "start",
+     "face": "calm",
+     "look": "camera"
+    },
+    {
+     "who": "other",
+     "on": "lock",
+     "face": "talk",
+     "look": "camera",
+     "do": "wag"
+    },
+    {
+     "who": "other",
+     "on": "check",
+     "face": "stern",
+     "look": "camera",
+     "do": "stop"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "The second buyer waits, then sees sold.",
+   "frame": "both",
+   "cards": [
+    {
+     "by": "other",
+     "on": "then",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SEAT 14C",
+       "size": "big",
+       "colour": "ink"
+      }
+     ],
+     "stamp": {
+      "text": "SOLD",
+      "colour": "red",
+      "on": "sold"
+     }
+    }
+   ],
+   "things": [
+    {
+     "kind": "clock",
+     "n": 1,
+     "layout": "row",
+     "on": "waits"
+    }
+   ],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "wait",
+     "look": "other"
+    },
+    {
+     "who": "other",
+     "on": "start",
+     "face": "calm",
+     "look": "other"
+    },
+    {
+     "who": "kid",
+     "on": "waits",
+     "face": "sleepy",
+     "look": "up"
+    },
+    {
+     "who": "other",
+     "on": "sold",
+     "face": "proud",
+     "look": "card"
+    },
+    {
+     "who": "kid",
+     "on": "sold",
+     "face": "grin",
+     "look": "camera"
+    }
+   ],
+   "after": 0.45
+  },
+  {
+   "say": "But by default, a plain read locks nothing, even in a transaction. Write select for update.",
+   "frame": "both",
+   "push": "locks nothing",
+   "cards": [
+    {
+     "by": "other",
+     "on": "Write",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "SELECT",
+       "size": "normal",
+       "colour": "ink"
+      },
+      {
+       "text": "FOR UPDATE",
+       "size": "big",
+       "colour": "green"
+      }
+     ]
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "grin",
+     "look": "other"
+    },
+    {
+     "who": "other",
+     "on": "start",
+     "face": "stern",
+     "look": "camera"
+    },
+    {
+     "who": "other",
+     "on": "nothing",
+     "face": "talk",
+     "look": "other",
+     "do": "wag"
+    },
+    {
+     "who": "kid",
+     "on": "nothing",
+     "face": "caught",
+     "look": "camera"
+    },
+    {
+     "who": "other",
+     "on": "Write",
+     "face": "talk",
+     "look": "card"
+    }
+   ],
+   "after": 0.3
+  },
+  {
+   "say": "That race is a race condition. The fix is a row lock.",
+   "frame": "kid",
+   "cards": [
+    {
+     "by": "kid",
+     "on": "start",
+     "copies": 1,
+     "lines": [
+      {
+       "text": "RACE CONDITION",
+       "size": "normal",
+       "colour": "ink"
+      },
+      {
+       "text": "ROW LOCK",
+       "size": "big",
+       "colour": "green"
+      }
+     ]
+    }
+   ],
+   "things": [],
+   "beats": [
+    {
+     "who": "kid",
+     "on": "start",
+     "face": "proud",
+     "look": "card"
+    },
+    {
+     "who": "kid",
+     "on": "race condition",
+     "face": "grin",
+     "look": "camera"
+    },
+    {
+     "who": "kid",
+     "on": "row lock",
+     "face": "wink",
+     "look": "camera"
+    }
+   ],
+   "after": 0.9
+  }
+ ],
+ "topic": "two people buy the last concert seat in the same second (race condition and row locks)"
+}
