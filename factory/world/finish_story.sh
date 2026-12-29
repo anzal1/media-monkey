@@ -1,0 +1,23 @@
+#!/bin/bash
+# finish_story.sh frames.mp4 sound.wav "HOOK LINE" out.mp4: hook title, light grade, 1080x1920, -14 LUFS
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd); TMP=$(mktemp -d); trap 'rm -r "$TMP"' EXIT
+python3 - "$HERE/../../assets/fonts/Anton-Regular.ttf" "$3" "$TMP/hook.png" <<'PY'
+import sys
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+font, line, out = sys.argv[1:]
+size = 118
+while ImageFont.truetype(font, size).getlength(line) > 900: size -= 2
+f = ImageFont.truetype(font, size); im = Image.new('RGBA', (1080, 1920)); sh = Image.new('RGBA', im.size)
+at = (540, 250)
+ImageDraw.Draw(sh).text((at[0], at[1] + 8), line, font=f, anchor='mm', fill=(10, 14, 12, 235), stroke_width=10, stroke_fill=(10, 14, 12, 235))
+im = Image.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)), im)
+ImageDraw.Draw(im).text(at, line, font=f, anchor='mm', fill=(255, 246, 226, 255))
+im.save(out)
+PY
+ffmpeg -v error -y -i "$1" -i "$2" -loop 1 -t 2.3 -framerate 24 -i "$TMP/hook.png" -filter_complex "
+[0:v]scale=1080:1920:flags=lanczos,format=gbrp,split[a][b];
+[b]curves=all='0/0 0.62/0 0.86/0.35 1/1',gblur=sigma=22,colorchannelmixer=rr=1:gg=.80:bb=.62[g];
+[a][g]blend=all_mode=screen:all_opacity=.40,unsharp=5:5:.5,vignette=PI/11,eq=contrast=1.07:saturation=1.08:gamma=1.03,noise=alls=2:allf=t,format=yuv420p[p];
+[2:v]fade=out:st=2.0:d=.2:alpha=1[h];[p][h]overlay=eof_action=pass,format=yuv420p[v];
+[1:a]loudnorm=I=-14:TP=-1.5:LRA=11[s]" -map '[v]' -map '[s]' -c:v libx264 -preset slow -crf 18 -maxrate 16M -bufsize 30M -profile:v high -c:a aac -b:a 256k -ar 48000 -movflags +faststart -shortest "$4"
