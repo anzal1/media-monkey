@@ -1,0 +1,119 @@
+<!doctype html><meta charset="utf-8"><title>Look C: the cutaway</title>
+<style>@font-face{font-family:Flex;src:url(fonts/GoogleSansFlex.woff2);font-weight:1 1000;font-stretch:25% 151%}@font-face{font-family:Mono;src:url(../../assets/fonts/JetBrainsMono-Bold.ttf)}body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="stage.js"></script>
+<script>
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+(async () => {
+  await Promise.all(['900 100px Flex', '40px Mono'].map((f) => document.fonts.load(f)));
+  const O = 260, tile = paperTile(33), INK = '#2a211d', RED = '#d4442b', CREAM = '#f4e7cb', Z0 = 1400, ZB = 2050;
+  const st = new Stage({ bg: '#1a1512', focus: 1650, aperture: num('ap', 13), cam: { x: num('x', 0), y: num('y', 0), z: num('z', 0) }, vignette: 0.4, grain: 0.045 });
+  const L = 34, R = 1046;                                             // inner faces of the outer walls
+  const floors = [
+    { t: -60, b: 566, wall: '#4f7f8c', dado: '#3b6470', side: '#446f7b', floor: '#8a5f43', ceil: '#d8c8a6' },
+    { t: 636, b: 1166, wall: '#eebd62', dado: '#c9793f', side: '#d9a24d', floor: '#7d4a33', ceil: '#f0dfb9' },
+    { t: 1256, b: 1960, wall: '#33594b', dado: '#264539', side: '#2b4c40', floor: '#4a3a30', ceil: '#5f7a64' },
+  ];
+  const poly = (g, p) => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  const paint = (g, p, col, grad) => { poly(g, p); g.fillStyle = col; g.fill(); if (grad) { g.fillStyle = grad; g.fill(); } g.save(); poly(g, p); g.clip(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = .4; g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, W, H); g.restore(); };
+  const lin = (g, a, b, stops) => { const l = g.createLinearGradient(...a, ...b); stops.forEach(([o, c]) => l.addColorStop(o, c)); return l; };
+
+  // rooms: back wall, two side walls, floor and ceiling, all meeting in true perspective
+  floors.forEach((f, i) => st.live(9000 - i, (g, p) => {
+    const A = p(L, f.t, ZB), B = p(R, f.t, ZB), C = p(R, f.b, ZB), D = p(L, f.b, ZB), a = p(L, f.t, Z0), b = p(R, f.t, Z0), c = p(R, f.b, Z0), d = p(L, f.b, Z0);
+    paint(g, [A, B, C, D], f.wall);
+    g.save(); poly(g, [A, B, C, D]); g.clip();                          // wallpaper, by hand: stripes that wander a little
+    const r = rng(40 + i); g.fillStyle = i === 1 ? 'rgba(255,240,200,.28)' : 'rgba(255,255,255,.07)'; for (let x = A[0]; x < B[0]; x += 34) g.fillRect(x + r() * 2, A[1], 15 + r() * 2, D[1] - A[1]);
+    const dy = D[1] - (D[1] - A[1]) * .24; g.fillStyle = f.dado; g.fillRect(A[0], dy, B[0] - A[0], 400); g.fillStyle = 'rgba(255,235,200,.5)'; g.fillRect(A[0], dy, B[0] - A[0], 5); g.fillStyle = 'rgba(0,0,0,.18)'; for (let x = A[0]; x < B[0]; x += 56) g.fillRect(x, dy + 12, 3, 300); g.fillRect(A[0], D[1] - 15, B[0] - A[0], 15); g.restore();
+    paint(g, [a, A, D, d], f.side, lin(g, a, [A[0], a[1]], [[0, 'rgba(20,8,0,.05)'], [1, 'rgba(20,8,0,.34)']])); paint(g, [b, B, C, c], f.side, lin(g, b, [B[0], b[1]], [[0, 'rgba(20,8,0,.22)'], [1, 'rgba(20,8,0,.46)']]));
+    paint(g, [d, D, C, c], f.floor, lin(g, d, [d[0], D[1]], [[0, 'rgba(255,210,150,.10)'], [1, 'rgba(20,8,0,.5)']]));
+    g.save(); poly(g, [d, D, C, c]); g.clip(); g.strokeStyle = 'rgba(20,8,0,.32)'; g.lineWidth = 3; for (let k = 0; k <= 13; k++) { const x = L + ((R - L) * k) / 13, m = p(x, f.b, Z0), n = p(x, f.b, ZB); g.beginPath(); g.moveTo(...m); g.lineTo(...n); g.stroke(); } g.restore();
+    paint(g, [a, A, B, b], f.ceil, lin(g, a, [a[0], A[1]], [[0, 'rgba(30,14,0,.12)'], [1, 'rgba(30,14,0,.45)']]));
+    // corners gather shade
+    g.save(); poly(g, [A, B, C, D]); g.clip(); g.filter = 'blur(26px)'; g.strokeStyle = 'rgba(30,10,0,.5)'; g.lineWidth = 50; poly(g, [A, B, C, D]); g.stroke(); g.restore();
+  }));
+  // lamp light on the walls
+  const pool = (z, x, y, rx, ry, c) => st.add(z, (g) => { g.translate(x, y); g.scale(1, ry / rx); const a = g.createRadialGradient(0, 0, 0, 0, 0, rx); a.addColorStop(0, c); a.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = a; g.fillRect(-rx, -rx, 2 * rx, 2 * rx); }, { blend: 'soft-light', sharp: true });
+  pool(2045, 540, 470, 460, 260, 'rgba(255,236,190,.95)'); pool(2044, 400, 900, 420, 260, 'rgba(255,248,215,1)'); pool(2043, 540, 1420, 420, 260, 'rgba(255,226,150,.9)');
+
+  const obj = (g, p, c, o = {}) => card(g, p, c, { tile, edgeW: o.e || 2.4, tooth: .45, edge: 'rgba(255,244,220,.5)', dark: 'rgba(30,12,0,.35)', shadow: o.s === 0 ? null : { x: o.sx ?? 20, y: o.sy ?? 14, blur: o.b ?? 20, color: 'rgba(40,16,0,.5)' }, shade: o.shade });
+  const box = (x, y, w, h, r = 6) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
+
+  // back of the payments room: shelves of ledgers, a clock, pigeonholes
+  st.add(2030, (g) => {
+    const r = rng(12); for (let s = 0; s < 2; s++) { let x = 636; const y = 846 + s * 92; while (x < 838) { const w = 13 + r() * 13, h = 50 + r() * 22; obj(g, box(x, y - h, w, h, 2), ['#8e3b2b', '#3b6470', '#f0dfb9', '#5c7a55', '#b86a34', '#2f3b44'][Math.floor(r() * 6)], { e: 1.4, sx: 6, sy: 4, b: 6 }); g.fillStyle = 'rgba(255,236,190,.65)'; g.fillRect(x + 3, y - h + 11, w - 6, 3); x += w + 1.5; } obj(g, box(622, y, 232, 13, 2), '#6d3f2a', { e: 1.6 }); }
+    const ck = new Path2D(); ck.arc(292, 822, 52, 0, 6.29); obj(g, ck, '#6d3f2a'); const cf = new Path2D(); cf.arc(292, 822, 42, 0, 6.29); obj(g, cf, CREAM, { s: 0 }); g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 6; g.beginPath(); g.moveTo(292, 822); g.lineTo(270, 806); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(292, 822); g.lineTo(304, 788); g.stroke(); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.fillStyle = INK; g.fillRect(291 + Math.cos(a) * 35 - 1, 821 + Math.sin(a) * 35 - 1, 4, 4); }
+  });
+
+  // top room: a pendant lamp over the sign
+  st.add(1800, (g) => { g.fillStyle = '#3a2a22'; g.fillRect(617, -O, 7, O + 96); obj(g, new Path2D('M 594 92 L 648 92 C 656 126 716 146 742 196 L 500 196 C 526 146 586 126 594 92 Z'), '#c9793f', { e: 3.4, sx: 24, sy: 22, b: 26 }); g.fillStyle = '#fff0c2'; g.beginPath(); g.ellipse(621, 196, 120, 11, 0, 0, 6.29); g.fill(); });
+  pool(2042, 621, 290, 330, 200, 'rgba(255,236,190,1)');
+  st.add(1560, (g) => {
+    g.strokeStyle = '#4a2f20'; g.lineWidth = 7; for (const x of [330, 800]) { g.beginPath(); g.moveTo(x, -O); g.lineTo(x, 296); g.stroke(); }
+    obj(g, cutPath(rect(74, 292, 810, 262), { seed: 8, wob: 2 }), CREAM, { e: 4, sx: 26, sy: 30, b: 34 }); g.strokeStyle = 'rgba(212,68,43,.9)'; g.lineWidth = 5; g.strokeRect(92, 310, 774, 226);
+    for (const x of [330, 800]) { const n = new Path2D(); n.arc(x, 312, 9, 0, 6.29); obj(g, n, '#c79a4a', { e: 1.5, sx: 3, sy: 4, b: 5 }); }
+    g.font = '900 112px Flex'; g.letterSpacing = '-3px'; g.fillStyle = INK; g.fillText('One tap.', 116, 416); g.fillStyle = RED; g.fillText('Two charges.', 116, 514);
+  }, { sharp: true });
+
+  // the pneumatic tube: glass, brass collars, two capsules in flight
+  const TX = 186;
+  st.add(1700, (g) => {
+    const cap = (y, tag) => { obj(g, box(TX - 31, y, 62, 104, 26), RED, { sx: 8, sy: 6, b: 10 }); obj(g, box(TX - 34, y + 14, 68, 13, 4), '#d9ae5a', { s: 0, e: 1.4 }); obj(g, box(TX - 34, y + 78, 68, 13, 4), '#d9ae5a', { s: 0, e: 1.4 }); g.fillStyle = CREAM; g.fillRect(TX - 27, y + 34, 54, 37); g.fillStyle = INK; g.font = '900 19px Flex'; g.textAlign = 'center'; g.fillText(tag.slice(1), TX, y + 59); g.textAlign = 'left'; };
+    g.fillStyle = 'rgba(60,24,0,.26)'; g.filter = 'blur(12px)'; g.fillRect(TX + 14, 560, 78, 470); g.filter = 'none';
+    g.fillStyle = 'rgba(226,240,232,.20)'; g.fillRect(TX - 42, -O, 84, 1186 + O - 160);
+    cap(716, '#8841'); cap(884, '#8841');
+    const gl = lin(g, [TX - 42, 0], [TX + 42, 0], [[0, 'rgba(255,255,255,.75)'], [.1, 'rgba(255,255,255,.1)'], [.24, 'rgba(255,255,255,.42)'], [.34, 'rgba(255,255,255,.04)'], [.9, 'rgba(255,255,255,.05)'], [1, 'rgba(90,60,30,.5)']]); g.fillStyle = gl; g.fillRect(TX - 42, -O, 84, 1186 + O - 160);
+    for (const y of [92, 592, 668, 1012]) obj(g, box(TX - 53, y, 106, 25, 6), '#c79a4a', { sx: 8, sy: 8, b: 10, shade: lin(g, [TX - 53, 0], [TX + 53, 0], [[0, 'rgba(255,240,190,.55)'], [.4, 'rgba(255,255,255,0)'], [1, 'rgba(70,30,0,.55)']]) });
+    // speed marks in the glass
+    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.lineCap = 'round'; for (const [x, y, l] of [[-18, 694, 20], [2, 682, 28], [20, 696, 16], [-12, 850, 24], [12, 842, 32]]) { g.beginPath(); g.moveTo(TX + x, y); g.lineTo(TX + x, y + l); g.stroke(); }
+  });
+
+  // the clerk
+  st.add(1660, (g) => {
+    const F1 = '#2f2d31', TAN = '#f0bd84', OR = '#e07a2f'; g.translate(536, 900);
+    obj(g, new Path2D('M -128 250 C -138 128 -108 84 -50 70 L 50 70 C 108 84 138 128 128 250 Z'), F1, { sx: 30, sy: 14, b: 26 });
+    const ear = (s) => { const e = new Path2D(); e.ellipse(s * 98, -26, 34, 40, s * .14, 0, 6.29); obj(g, e, F1, { sx: 16, b: 14 }); const i = new Path2D(); i.ellipse(s * 98, -24, 20, 26, s * .14, 0, 6.29); obj(g, i, TAN, { s: 0, e: 1.4 }); }; ear(-1); ear(1);
+    obj(g, new Path2D('M -98 -22 C -102 -104 -58 -138 0 -138 C 58 -138 102 -104 98 -22 C 94 52 54 84 0 84 C -54 84 -94 52 -98 -22 Z'), F1, { sx: 24, b: 22 });
+    obj(g, new Path2D('M -20 -130 C -34 -152 -54 -160 -72 -158 C -50 -176 -26 -172 -14 -158 C -16 -180 -4 -196 14 -206 C 12 -184 20 -170 36 -160 C 46 -150 46 -138 38 -126 Z'), F1, { s: 0 });
+    obj(g, new Path2D('M 0 -72 C 20 -100 76 -92 78 -36 C 80 -8 74 4 74 14 C 72 52 40 72 0 72 C -40 72 -72 52 -74 14 C -74 4 -80 -8 -78 -36 C -76 -92 -20 -100 0 -72 Z'), TAN, { s: 0 });
+    // busy, eyes down on the stamp
+    for (const s of [-1, 1]) { g.fillStyle = '#fffaf0'; g.beginPath(); g.ellipse(s * 33, -22, 19, 23, 0, 0, 6.29); g.fill(); g.fillStyle = INK; g.beginPath(); g.ellipse(s * 33 + 6, -10, 10, 11, 0, 0, 6.29); g.fill(); g.fillStyle = TAN; g.beginPath(); g.ellipse(s * 33, -44, 24, 17, s * .1, 0, 6.29); g.fill(); g.strokeStyle = INK; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(s * 33, -24, 20, 3.5, 5.9); g.stroke(); g.lineWidth = 8; g.beginPath(); g.moveTo(s * 18, -66); g.quadraticCurveTo(s * 36, -78, s * 54, -66); g.stroke(); }
+    g.fillStyle = 'rgba(224,122,47,.75)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 56, 22, 15, 11, 0, 0, 6.29); g.fill(); }
+    g.fillStyle = INK; g.beginPath(); g.ellipse(-7, 10, 4, 3, .4, 0, 6.29); g.ellipse(7, 10, 4, 3, -.4, 0, 6.29); g.fill(); g.lineWidth = 5; g.beginPath(); g.moveTo(-20, 38); g.quadraticCurveTo(4, 50, 26, 34); g.stroke();
+    obj(g, new Path2D('M -84 84 C -50 62 50 62 84 84 C 74 116 40 126 0 126 C -40 126 -74 116 -84 84 Z'), '#3a383d', { sx: 0, sy: 8, b: 10 }); for (const s of [-1, 1]) { obj(g, box(s * 26 - 5, 112, 10, 56, 5), OR, { sx: 3, sy: 4, b: 4, e: 1.4 }); }
+  });
+  // desk, the paid slips, and the stamp coming down again
+  st.add(1540, (g) => {
+    obj(g, cutPath([[318, 1078], [868, 1078], [902, 1116], [290, 1116]], { seed: 4, wob: 1 }), '#a8623a', { e: 3, sx: 12, sy: 26, b: 28 }); obj(g, cutPath(rect(306, 1116, 580, 108), { seed: 5, wob: 1 }), '#8a4c2d', { e: 3 });
+    g.fillStyle = 'rgba(40,14,0,.3)'; g.fillRect(330, 1140, 250, 4); g.fillRect(612, 1140, 250, 4);
+    const slip = (x, y, rot, seed) => { g.save(); g.translate(x, y); g.rotate(rot); obj(g, cutPath([[0, 0], [150, 0], [166, 62], [-14, 62]], { seed, wob: .8 }), CREAM, { e: 2, sx: 6, sy: 8, b: 9 }); g.fillStyle = INK; g.font = '900 33px Flex'; g.fillText('$48', 9, 43); g.save(); g.translate(82, 42); g.rotate(-.12); g.strokeStyle = RED; g.lineWidth = 3.5; g.strokeRect(0, -23, 64, 29); g.fillStyle = RED; g.font = '900 23px Flex'; g.fillText('PAID', 5, -1); g.restore(); g.restore(); };
+    slip(352, 1052, -.03, 7); slip(560, 1050, .03, 8);
+    // the arm: elbow out, stamp about to land on the second slip
+    const limb = (x1, y1, x2, y2, r1, r2) => { const t = Math.atan2(y2 - y1, x2 - x1), k = new Path2D(); k.arc(x1, y1, r1, t + Math.PI / 2, t - Math.PI / 2); k.arc(x2, y2, r2, t - Math.PI / 2, t + Math.PI / 2); k.closePath(); return k; };
+    obj(g, limb(650, 1016, 806, 1022, 36, 33), '#2f2d31', { sx: 12, sy: 20, b: 20 });
+    obj(g, box(620, 996, 92, 22, 5), '#7c2f22', { sx: 8, sy: 16, b: 14 }); g.fillStyle = RED; g.fillRect(624, 1016, 84, 6); obj(g, box(655, 950, 22, 50, 5), '#8e3b2b', { sx: 6, sy: 4, b: 6 });
+    obj(g, limb(806, 1022, 700, 936, 33, 27), '#38363b', { sx: 12, sy: 18, b: 20 }); obj(g, limb(722, 954, 708, 942, 31, 31), '#e07a2f', { sx: 4, sy: 5, b: 7 });
+    const kn = new Path2D(); kn.ellipse(666, 896, 23, 20, 0, 0, 6.29); obj(g, kn, '#8e3b2b', { s: 0 });
+    const h = new Path2D(); h.ellipse(672, 926, 40, 30, .3, 0, 6.29); obj(g, h, '#2f2d31', { sx: 8, sy: 12, b: 12 }); g.strokeStyle = 'rgba(255,240,220,.28)'; g.lineWidth = 3.5; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(640 + i * 3, 916 + i * 11); g.lineTo(662 + i * 3, 914 + i * 12); g.stroke(); }
+    g.strokeStyle = 'rgba(42,33,29,.55)'; g.lineWidth = 4; for (const x of [604, 728]) { g.beginPath(); g.moveTo(x, 984); g.lineTo(x, 1016); g.stroke(); }
+    // the tray the first capsule landed in
+    obj(g, new Path2D('M 116 1046 L 268 1046 L 256 1110 L 128 1110 Z'), '#c79a4a', { sx: 10, sy: 16, b: 18, shade: lin(g, [116, 0], [268, 0], [[0, 'rgba(255,240,190,.5)'], [.5, 'rgba(255,255,255,0)'], [1, 'rgba(70,30,0,.5)']]) });
+  });
+
+  // ledger room below: the vault
+  st.add(1960, (g) => { const v = new Path2D(); v.arc(540, 1500, 176, 0, 6.29); obj(g, v, '#8fa08f', { e: 5, sx: 20, sy: 22, b: 30 }); const i = new Path2D(); i.arc(540, 1500, 136, 0, 6.29); obj(g, i, '#6f8473', { e: 4, s: 0 }); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, b = new Path2D(); b.arc(540 + Math.cos(a) * 156, 1500 + Math.sin(a) * 156, 9, 0, 6.29); obj(g, b, '#c79a4a', { sx: 3, sy: 4, b: 4, e: 1.6 }); } g.save(); g.translate(540, 1500); g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.rotate(Math.PI / 3); obj(g, box(-84, -9, 168, 18, 9), '#c79a4a', { sx: 6, sy: 8, b: 9 }); } const hb = new Path2D(); hb.arc(0, 0, 28, 0, 6.29); obj(g, hb, '#d9ae5a', { sx: 5, sy: 6, b: 8 }); g.restore(); });
+  st.add(1600, (g) => { for (const [x, n] of [[196, 6], [300, 9], [800, 8], [900, 4]]) for (let k = 0; k < n; k++) { obj(g, box(x - 46 + (k % 3) * 2, 1752 - k * 21, 92, 21, 8), k % 2 ? '#e0b65c' : '#cf9f45', { sx: 10, sy: 6, b: 8, e: 2 }); } });
+
+  // slabs and outer walls: the cut face of the building, nearest the lens
+  st.live(1400, (g, p) => {
+    const slab = (t, b) => { const m = [p(-300, t, Z0), p(1380, t, Z0), p(1380, b, Z0), p(-300, b, Z0)]; g.save(); g.shadowColor = 'rgba(20,6,0,.7)'; g.shadowBlur = 34; g.shadowOffsetY = 16; g.fillStyle = CREAM; poly(g, m); g.fill(); g.restore(); paint(g, m, '#f0dfb9', lin(g, m[0], m[3], [[0, 'rgba(255,255,255,.4)'], [.15, 'rgba(255,255,255,0)'], [1, 'rgba(90,40,10,.28)']])); };
+    for (const [a, b] of [[-O, 1960]]) for (const [x0, x1] of [[-300, L], [R, 1380]]) { const m = [p(x0, a, Z0), p(x1, a, Z0), p(x1, b, Z0), p(x0, b, Z0)]; g.save(); g.shadowColor = 'rgba(20,6,0,.6)'; g.shadowBlur = 30; g.fillStyle = '#a5472f'; poly(g, m); g.fill(); g.restore(); paint(g, m, '#a5472f'); g.save(); poly(g, m); g.clip(); g.strokeStyle = 'rgba(244,231,203,.45)'; g.lineWidth = 3; for (let y = a; y < b; y += 30) { const u = p(x0, y, Z0), v = p(x1, y, Z0); g.beginPath(); g.moveTo(...u); g.lineTo(...v); g.stroke(); } g.restore(); }
+    slab(566, 636); slab(1166, 1256);
+  }, { z0: 1400 });
+  st.add(1398, (g) => {
+    g.fillStyle = INK; g.font = '900 34px Flex'; g.letterSpacing = '0px'; g.fillText('Floor 2: payments', 72, 613);
+    g.font = '900 52px Flex'; g.letterSpacing = '-.5px'; g.fillText('The retry looks like a new order.', 72, 1230);
+  }, { sharp: true });
+  st.render(c); if (q.has('zones')) zones(c);
+})();
+</script>

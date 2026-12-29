@@ -1,0 +1,112 @@
+<!doctype html><meta charset="utf-8"><title>Look A: paper tunnel</title>
+<style>@font-face{font-family:Flex;src:url(fonts/GoogleSansFlex.woff2);font-weight:1 1000;font-stretch:25% 151%}body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="stage.js"></script>
+<script>
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+(async () => {
+  await document.fonts.load('900 100px Flex');
+  const tile = paperTile(7);
+  // front to back: the deeper the request goes, the closer it gets to the light
+  const P = ['#0b1f1d', '#12332e', '#1d5046', '#377260', '#6b9a78', '#a9bd86', '#e3d596'];
+  const st = new Stage({ bg: '#fff3c4', focus: 1500, aperture: num('ap', 13), cam: { x: num('x', 0), y: num('y', 0), z: num('z', 0) }, vignette: 0.42, grain: 0.05 });
+  const O = 260;                       // overscan every sheet carries
+  const cx = 500, cy = 930;            // where the light sits
+
+  // the light at the end
+  st.add(6000, (g) => { const a = g.createRadialGradient(cx, cy, 20, cx, cy, 900); a.addColorStop(0, '#fffbe6'); a.addColorStop(.28, '#fff0b8'); a.addColorStop(.7, '#f1d98d'); a.addColorStop(1, '#cfc07c'); g.fillStyle = a; g.fillRect(-O, -O, W + 2 * O, H + 2 * O); });
+
+  // the bank, a pale cut-out right against the light
+  st.add(5000, (g) => {
+    const sh = { x: 3, y: 8, blur: 16, color: 'rgba(120,96,30,.45)' }, c = '#ecd98f', o = { tile, edgeW: 2, shadow: sh, edge: 'rgba(255,255,255,.8)', dark: 'rgba(120,90,20,.25)' };
+    card(g, cutPath([[cx - 128, cy - 40], [cx, cy - 112], [cx + 128, cy - 40]], { seed: 2 }), c, o);
+    card(g, cutPath(rect(cx - 118, cy - 36, 236, 20), { seed: 3 }), c, o);
+    for (let i = 0; i < 5; i++) card(g, cutPath(rect(cx - 104 + i * 46, cy - 14, 24, 104), { seed: 4 + i, wob: 1 }), c, o);
+    card(g, cutPath(rect(cx - 132, cy + 92, 264, 22), { seed: 9 }), c, o); card(g, cutPath(rect(cx - 152, cy + 116, 304, 300), { seed: 10 }), c, o);
+    card(g, cutPath(ring(cx, cy - 66, 17, 17, 18), { step: 40, wob: .6 }), '#d8452b', { ...o, shadow: null });
+  });
+
+  // one sheet = a full page with a ragged hole through it, server towers standing on its lower lip
+  const sheet = (z, color, hole, seed, o = {}) => st.add(z, (g) => {
+    const r = rng(seed), top = [], bot = [];
+    // ceiling: stepped blocks and hanging racks
+    let x = -O; while (x < W + O) { const w = 60 + r() * 95, d = Math.abs((x + w / 2 - cx) / (hole.rx)); const y = cy - hole.ry * Math.sqrt(Math.max(0, 1 - Math.min(1, d) ** 2.4)) - (r() * 60 - 18); top.push([x, d >= 1 ? cy : y], [x + w, d >= 1 ? cy : y]); x += w; }
+    x = -O; while (x < W + O) { const w = 54 + r() * 88, d = Math.abs((x + w / 2 - cx) / (hole.rx)); const y = cy + hole.rb * Math.sqrt(Math.max(0, 1 - Math.min(1, d) ** 2.8)) - r() * hole.jag; bot.push([x, d >= 1 ? cy - 2 : y], [x + w, d >= 1 ? cy - 2 : y]); x += w; }
+    const path = new Path2D();
+    path.addPath(cutPath([[-O, -O], [W + O, -O], ...top.slice().reverse()], { seed, wob: 1.8 }));
+    path.addPath(cutPath([...bot, [W + O, H + O], [-O, H + O]], { seed: seed + 1, wob: 1.8 }));
+    // lit windows: real holes, so the next sheet shows through them
+    const win = new Path2D(); let k = 0;
+    bot.forEach(([bx, by], i) => { if (i % 2 || r() < .25) return; const w = bot[i + 1][0] - bx; if (w < 64) return; const cols = w > 104 ? 2 : 1, rows = 2 + Math.floor(r() * 4), cw = (w - 34 - (cols - 1) * 10) / cols;
+      for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) if (r() < .78) { k++; win.addPath(cutPath(rect(bx + 17 + b * (cw + 10), by + 26 + a * 27, cw, 11), { seed: seed + k, wob: .7 })); } });
+    const all = new Path2D(); all.addPath(path);
+    card(g, all, color, { tile, edgeW: o.edgeW || 3.2, tooth: .6, edge: o.edge || 'rgba(255,246,205,.5)', dark: 'rgba(0,14,12,.35)', light: [0, 0], shadow: { x: 0, y: 10, blur: 44, color: 'rgba(4,20,16,.55)' }, shade: o.shade });
+    // glow leaking round the lip from behind
+    g.save(); g.clip(all); g.strokeStyle = o.rim || 'rgba(255,240,178,.55)'; g.lineWidth = 5; g.filter = 'blur(2px)'; g.stroke(all); g.lineWidth = 34; g.globalAlpha = .28; g.filter = 'blur(16px)'; g.stroke(all); g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.fill(win); g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-over'; g.fillStyle = o.glow || '#f6dd8c'; g.fill(win); g.restore();
+  });
+  sheet(4000, P[6], { rx: 330, ry: 330, rb: 250, jag: 120 }, 11, { rim: 'rgba(255,255,235,.8)' });
+  sheet(3200, P[5], { rx: 395, ry: 420, rb: 330, jag: 150 }, 23);
+  sheet(2600, P[4], { rx: 455, ry: 500, rb: 400, jag: 170 }, 35);
+  sheet(2050, P[3], { rx: 520, ry: 575, rb: 470, jag: 190 }, 47);
+
+  // cables slung between the sheets, with paper status lamps
+  const cable = (z, y0, sag, color, lamps, seed) => st.add(z, (g) => {
+    const f = (x) => y0 + sag * (1 - ((x - W / 2) / (W / 2 + 120)) ** 2);
+    g.strokeStyle = color; g.lineWidth = 4; g.shadowColor = 'rgba(0,20,16,.5)'; g.shadowBlur = 10; g.shadowOffsetY = 12; g.beginPath(); for (let x = -O; x <= W + O; x += 20) x === -O ? g.moveTo(x, f(x)) : g.lineTo(x, f(x)); g.stroke(); g.shadowColor = 'transparent';
+    lamps.forEach(([x, c], i) => { g.fillStyle = color; g.fillRect(x - 1.5, f(x), 3, 26); card(g, cutPath(ring(x, f(x) + 42, 17, 20, 12), { step: 60, wob: .5, seed: seed + i }), c, { tile, edgeW: 2, shadow: { x: 4, y: 10, blur: 14, color: 'rgba(0,20,16,.5)' } }); });
+  });
+  cable(1850, 520, 78, '#143a33', [[238, '#f3dc8f'], [420, '#f3dc8f'], [705, '#d8452b']], 60);
+
+  // two paper planes: the tap, and the retry right behind it
+  const plane = (z, x, y, s, rot, col, seed) => st.add(z, (g) => {
+    g.translate(x, y); g.rotate(rot); g.scale(s, s);
+    const k = { tile, edgeW: 2.4 / s, tooth: .5 };
+    const sh = { x: 16, y: 40, blur: 34, color: 'rgba(2,24,20,.55)' };
+    card(g, cutPath([[150, -58], [-150, -20], [-52, 12]], { seed, wob: .8 }), col[0], { ...k, shadow: sh });                       // far wing
+    card(g, cutPath([[150, -58], [-52, 12], [-66, 82], [-12, 34]], { seed: seed + 1, wob: .8 }), col[2], { ...k });                    // keel, in shade
+    card(g, cutPath([[150, -58], [-12, 34], [58, 74]], { seed: seed + 2, wob: .8 }), col[1], { ...k, shadow: { x: 5, y: 12, blur: 12, color: 'rgba(2,24,20,.4)' } }); // near wing
+    g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; g.beginPath(); g.moveTo(150, -58); g.lineTo(-12, 34); g.stroke();
+  });
+  plane(1700, 596, 812, .74, -.10, ['#fffaf0', '#f4ead6', '#c9bfa6'], 71);
+  plane(1420, 338, 1004, 1.12, -.16, ['#f0583a', '#dd4327', '#9f2a17'], 81);
+  // the thread each one flies on
+  st.add(1705, (g) => { g.strokeStyle = 'rgba(255,250,232,.9)'; g.setLineDash([3, 17]); g.lineCap = 'round'; g.lineWidth = 6; g.beginPath(); g.moveTo(-60, 1150); g.bezierCurveTo(130, 1010, 320, 900, 478, 846); g.stroke(); });
+  st.add(1430, (g) => { g.strokeStyle = 'rgba(240,96,66,.95)'; g.setLineDash([3, 20]); g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(-60, 1092); g.bezierCurveTo(10, 1076, 80, 1050, 158, 1022); g.stroke(); });
+
+  sheet(1560, P[2], { rx: 610, ry: 700, rb: 560, jag: 200 }, 59, { edge: 'rgba(214,236,190,.35)' });
+  // the headline: letters cut from the same card, standing on their own plane
+  st.add(1300, (g) => {
+    const line = (t, x, y, size, col) => { g.font = `900 ${size}px Flex`; g.textBaseline = 'alphabetic'; g.letterSpacing = `${-size * .022}px`;
+      g.save(); g.shadowColor = 'rgba(0,12,10,.7)'; g.shadowBlur = 30; g.shadowOffsetX = 8; g.shadowOffsetY = 20; g.fillStyle = col; g.fillText(t, x, y); g.shadowBlur = 5; g.shadowOffsetX = 3; g.shadowOffsetY = 6; g.fillText(t, x, y); g.restore();
+      const m = mk(W + 2 * O, H + 2 * O), k = m.getContext('2d'); k.translate(O, O); k.font = g.font; k.letterSpacing = g.letterSpacing; k.fillStyle = col; k.fillText(t, x, y); k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(255,255,255,.75)'; k.fillRect(0, 200, W, 500); k.fillStyle = col; k.fillText(t, x - 2, y - 2.6); k.globalCompositeOperation = 'overlay'; k.globalAlpha = .5; const p = k.createPattern(tile, 'repeat'); k.globalCompositeOperation = 'source-atop'; k.globalAlpha = .16; k.fillStyle = p; k.fillRect(0, 300, W, 400); g.drawImage(m, -O, -O); };
+    line('One tap.', 72, 412, 132, '#fbf3dc'); line('Two charges.', 72, 540, 132, '#f0583a');
+  }, { sharp: true });
+  // near sheets: dark, out of focus, they are what the camera pushes past
+  sheet(900, P[1], { rx: 760, ry: 1000, rb: 700, jag: 160 }, 83, { edge: 'rgba(160,200,170,.18)', rim: 'rgba(150,190,150,.25)', glow: '#d9c578' });
+  st.add(840, (g) => {
+    const o = { tile, edgeW: 3, edge: 'rgba(190,220,190,.4)', shadow: { x: -10, y: 14, blur: 60, color: 'rgba(0,8,6,.75)' } };
+    g.save(); g.translate(806, 1640); g.rotate(-.2);
+    const ph = new Path2D(); ph.roundRect(-196, -250, 392, 860, 58); card(g, ph, '#0a1a18', o);
+    const sc = new Path2D(); sc.roundRect(-172, -224, 344, 800, 38); card(g, sc, '#f3e3ad', { tile, edgeW: 2, tooth: .35 });
+    const nt = new Path2D(); nt.roundRect(-44, -206, 88, 22, 11); card(g, nt, '#0a1a18', { tile, edgeW: 1 });
+    g.fillStyle = '#10302b'; g.font = '900 74px Flex'; g.textAlign = 'center'; g.fillText('$48', 0, -78);
+    const bt = new Path2D(); bt.roundRect(-136, -36, 272, 96, 48); card(g, bt, '#dd4327', { tile, edgeW: 2, shadow: { x: 3, y: 8, blur: 12, color: 'rgba(60,20,0,.45)' } });
+    g.fillStyle = '#fff6df'; g.font = '800 46px Flex'; g.fillText('Pay once', 0, 28); g.restore();
+  });
+  // the thumb, closest thing to the lens
+  st.add(620, (g) => {
+    g.translate(948, 1800); g.rotate(-.62); const o = { tile, edgeW: 4, tooth: .5, shadow: { x: -22, y: 6, blur: 46, color: 'rgba(0,8,6,.7)' } };
+    const th = new Path2D(); th.moveTo(-70, 420); th.bezierCurveTo(-96, 180, -98, 40, -84, -36); th.bezierCurveTo(-70, -110, 62, -112, 78, -34); th.bezierCurveTo(96, 50, 118, 190, 190, 420); th.closePath(); card(g, th, '#1f5548', { ...o, edge: 'rgba(200,235,205,.45)' });
+    const nl = new Path2D(); nl.moveTo(-54, 4); nl.bezierCurveTo(-60, -84, 52, -86, 50, 0); nl.bezierCurveTo(44, 34, -46, 36, -54, 4); card(g, nl, '#377260', { tile, edgeW: 2, edge: 'rgba(200,235,205,.25)' });
+  });
+  // the spoken line
+  st.add(1000, (g) => {
+    const t = 'The retry looks like a new order.'; g.font = '800 47px Flex'; const w = g.measureText(t).width, x = 72, y = 1176;
+    card(g, cutPath(rect(x - 6, y - 58, w + 52, 88), { seed: 5, wob: 1.6 }), '#fbf3dc', { tile, edgeW: 2.5, tooth: .3, shadow: { x: 5, y: 16, blur: 26, color: 'rgba(0,14,12,.6)' } });
+    g.fillStyle = '#10302b'; g.textBaseline = 'alphabetic'; g.fillText(t, x + 20, y + 3);
+  }, { sharp: true });
+  st.render(c); if (q.has('zones')) zones(c); document.title = 'ready';
+})();
+</script>

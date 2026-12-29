@@ -1,0 +1,113 @@
+<!doctype html><meta charset="utf-8"><title>Look B: night print</title>
+<style>@font-face{font-family:Flex;src:url(fonts/GoogleSansFlex.woff2);font-weight:1 1000;font-stretch:25% 151%}@font-face{font-family:Anton;src:url(fonts/Anton.ttf)}@font-face{font-family:Mono;src:url(../../assets/fonts/JetBrainsMono-Bold.ttf)}body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="stage.js"></script>
+<script>
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+(async () => {
+  await Promise.all(['100px Anton', '800 60px Flex', '40px Mono'].map((f) => document.fonts.load(f)));
+  const O = 260, INK = '#101114', WALL = '#2b2f36', WALL2 = '#20232a', BONE = '#ece5d3', YEL = '#f5b91f', tile = paperTile(21);
+  const st = new Stage({ bg: INK, focus: 2550, aperture: num('ap', 14), cam: { x: num('x', 0), y: num('y', 0), z: num('z', 0) }, vignette: 0.5, grain: 0.07 });
+  // dots whose size carries the light, the way a two-colour print does it
+  const tone = (g, color, pitch, ang, f, box = [-O, -O, W + O, H + O]) => {
+    g.save(); g.fillStyle = color; const ca = Math.cos(ang), sa = Math.sin(ang), R = 1600; g.beginPath();
+    for (let u = -R; u < R; u += pitch) for (let v = -R; v < R; v += pitch) { const x = W / 2 + u * ca - v * sa, y = H / 2 + u * sa + v * ca; if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) continue; const t = f(x, y); if (t <= 0.02) continue; const r = Math.min(1, t) * pitch * 0.72; g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.29); }
+    g.fill(); g.restore();
+  };
+  const tooth = (g, a = .35) => { g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = a; g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(-O, -O, W + 2 * O, H + 2 * O); g.restore(); };
+  const lamp = { x: 432, y: 640 };
+
+  // the wall, with the pool of lamp light printed in dots
+  st.add(4200, (g) => {
+    g.fillStyle = WALL2; g.fillRect(-O, -O, W + 2 * O, H + 2 * O);
+    g.save(); g.beginPath(); g.ellipse(lamp.x, 812, 452, 470, 0, 0, 6.29); g.fillStyle = '#b98a1a'; g.fill(); g.restore();
+    tone(g, WALL2, 13, .5, (x, y) => { const d = Math.hypot((x - lamp.x) / 452, (y - 812) / 470); return d > 1 ? 0 : (d - .5) * 1.9; });
+    g.save(); g.lineWidth = 34; g.strokeStyle = WALL2; g.beginPath(); g.ellipse(lamp.x, 812, 452, 470, 0, 0, 6.29); g.stroke(); g.restore();
+    tone(g, WALL, 15, .5, (x, y) => Math.min(.62, (Math.hypot((x - lamp.x) / 452, (y - 812) / 470) - 1.02) * 1.3));
+    g.save(); g.beginPath(); g.ellipse(lamp.x, 800, 330, 345, 0, 0, 6.29); g.clip(); tone(g, YEL, 13, .5, (x, y) => 1.35 - Math.hypot((x - lamp.x) / 330, (y - 800) / 345) * 1.25); g.restore();
+    tooth(g, .4);
+  });
+  // blinds: the street outside, thrown on the wall
+  st.add(4150, (g) => { g.save(); g.transform(1, -.16, .1, 1, 0, 0); for (let i = 0; i < 13; i++) { g.fillStyle = `rgba(236,229,211,${.17 - i * .006})`; g.fillRect(800, 760 + i * 46, 420, 22); } g.restore(); });
+
+  // the headline is painted on the wall, so the detective stands in front of it
+  st.add(3900, (g) => {
+    const put = (t, x, y, s, c) => { g.font = `${s}px Anton`; g.letterSpacing = `${s * .004}px`; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(t, x + 9, y + 11); g.fillStyle = c; g.fillText(t, x, y); };
+    put('ONE TAP.', 68, 430, 150, BONE); put('TWO CHARGES.', 68, 600, 150, YEL);
+  }, { sharp: true });
+
+  // the same receipt twice, pinned up
+  const receipt = (z, x, y, rot, seed) => st.add(z, (g) => {
+    g.translate(x, y); g.rotate(rot); const w = 216, h = 356, pts = [[0, 0], [w, 0]]; for (let i = 0; i <= 12; i++) pts.push([w - (w / 12) * i, h + (i % 2 ? 11 : 0)]);
+    const p = cutPath(pts, { seed, wob: .8 });
+    g.save(); g.translate(20, 30); g.fillStyle = 'rgba(10,10,12,.62)'; g.filter = 'blur(7px)'; g.fill(p); g.restore();
+    card(g, p, BONE, { tile, edgeW: 2, tooth: .35, light: [-1, -1], dark: 'rgba(40,30,0,.4)', shade: 'rgba(245,185,31,.10)' });
+    g.fillStyle = INK; g.font = '40px Anton'; g.fillText('CAFE NOVA', 22, 62); g.fillRect(22, 78, w - 44, 4);
+    g.font = '22px Mono'; g.fillText('order', 22, 122); g.fillText('#8841', 124, 122); g.fillText('time', 22, 156); g.fillText('10:42:07', 88, 156);
+    g.save(); g.setLineDash([7, 6]); g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 184); g.lineTo(w - 22, 184); g.stroke(); g.restore();
+    g.font = '76px Anton'; g.fillText('$48', 22, 274); g.font = '22px Mono'; g.fillText('PAID', 146, 270);
+    const r = rng(5); let bx = 22; while (bx < w - 26) { const bw = 2 + r() * 6; g.fillRect(bx, 296, bw, 38); bx += bw + 2 + r() * 5; }
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(w / 2 + 6, 12, 14, 0, 6.29); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(w / 2, 4, 14, 0, 6.29); g.fill(); g.fillStyle = BONE; g.beginPath(); g.arc(w / 2 - 4, 0, 4, 0, 6.29); g.fill();
+  });
+  receipt(3300, 168, 672, -.05, 3); receipt(3000, 444, 660, .045, 4);
+
+  // the detective: ink, with one hard edge of lamp light
+  const rimmed = (g, p, o = {}) => {
+    g.fillStyle = o.fill || INK; g.fill(p); g.save(); g.clip(p);
+    g.translate(o.dx ?? 7, o.dy ?? 8); g.lineWidth = o.w || 9; g.strokeStyle = o.c || YEL; const e = new Path2D(p); g.lineJoin = 'round';
+    // only the side that faces the lamp catches it
+    const m = mk(W + 2 * O, H + 2 * O), k = m.getContext('2d'); k.translate(O, O); const t = g.getTransform(); k.setTransform(t); k.fillStyle = o.c || YEL; k.fill(p); k.globalCompositeOperation = 'destination-out'; k.translate(o.w || 9, (o.w || 9) * .9); k.fill(p);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); g.restore();
+  };
+  st.add(2300, (g) => {
+    // coat of a body: hoodie from behind
+    const body = new Path2D('M 372 2200 C 380 1720 398 1470 470 1360 C 520 1290 610 1262 700 1250 L 850 1250 C 950 1262 1050 1300 1100 1390 C 1180 1520 1200 1800 1210 2200 Z');
+    g.fillStyle = '#17191e'; g.fill(body);
+    // folds, in dots
+    g.save(); g.clip(body); tone(g, '#2b2f36', 12, .5, (x, y) => .62 - Math.hypot((x - 500) / 260, (y - 1480) / 340) * .7, [360, 1240, 1200, 2180]);
+    g.strokeStyle = INK; g.lineWidth = 9; g.lineCap = 'round'; for (const d of ['M 560 1420 C 590 1560 580 1700 548 1860', 'M 1010 1430 C 985 1590 1000 1740 1040 1880', 'M 700 1480 C 760 1520 830 1520 890 1476']) g.stroke(new Path2D(d)); g.restore();
+    rimmed(g, body, { fill: 'rgba(0,0,0,0)', w: 10 });
+    // the hood, bunched at the neck
+    const hood = new Path2D('M 590 1300 C 580 1214 650 1172 772 1168 C 900 1168 972 1216 964 1302 C 958 1384 880 1424 776 1424 C 676 1424 598 1384 590 1300 Z'); rimmed(g, hood, { fill: '#1d2026', w: 8 });
+    g.strokeStyle = INK; g.lineWidth = 8; g.stroke(new Path2D('M 640 1300 C 700 1350 850 1354 918 1298'));
+    // head: ears, skull, tuft, and the lit cheek of a face turned to the wall
+    const earL = new Path2D(); earL.ellipse(606, 1062, 56, 70, -.15, 0, 6.29); const earR = new Path2D(); earR.ellipse(950, 1072, 62, 74, .15, 0, 6.29);
+    rimmed(g, earR, { fill: INK, w: 7 });
+    const skull = new Path2D('M 610 1078 C 604 960 672 884 772 880 C 880 878 954 956 950 1078 C 948 1178 882 1238 776 1238 C 676 1238 614 1178 610 1078 Z'); rimmed(g, skull, { w: 11 });
+    const tuft = new Path2D('M 742 896 C 722 858 688 842 660 842 C 690 826 726 828 746 844 C 742 816 756 790 782 772 C 780 802 792 824 814 838 C 836 852 846 876 842 902 Z'); rimmed(g, tuft, { w: 6 });
+    const ear2 = earL; rimmed(g, ear2, { fill: INK, w: 9 }); g.save(); g.clip(earL); tone(g, YEL, 9, .5, (x, y) => .8 - Math.hypot((x - 596) / 42, (y - 1062) / 52) * .75, [540, 980, 670, 1140]); g.restore();
+    // drawstring colour, a small quote of the mascot
+    tooth(g, 0);
+  });
+  // raised arm and the glass
+  st.add(2120, (g) => {
+    const arm = new Path2D('M 420 1640 C 356 1520 330 1370 352 1236 C 356 1196 380 1160 416 1150 C 452 1142 478 1162 480 1200 C 482 1290 500 1370 560 1440 Z'); rimmed(g, arm, { fill: '#17191e', w: 10 });
+    const cuff = new Path2D('M 346 1226 C 350 1188 376 1156 412 1146 C 448 1138 478 1156 484 1192 L 480 1222 C 440 1200 392 1208 352 1252 Z'); rimmed(g, cuff, { fill: '#23262d', w: 7 });
+    g.save(); g.translate(400, 1108); g.rotate(-.42); g.fillStyle = INK; g.beginPath(); g.roundRect(-17, -150, 34, 176, 14); g.fill(); g.fillStyle = YEL; g.fillRect(-15, -140, 6, 150); g.restore();
+    const hand = new Path2D('M 356 1144 C 340 1098 352 1058 388 1046 C 428 1034 466 1052 474 1092 C 480 1130 462 1168 424 1176 C 394 1180 366 1172 356 1144 Z'); rimmed(g, hand, { w: 8 });
+    g.strokeStyle = '#3a3f49'; g.lineWidth = 5; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(376 + i * 4, 1078 + i * 26); g.quadraticCurveTo(410, 1066 + i * 26, 446 + i * 3, 1080 + i * 26); g.stroke(); }
+  });
+  st.add(2110, (g) => {
+    const x = 290, y = 866, r = 128; g.save(); g.beginPath(); g.arc(x, y, r, 0, 6.29); g.clip();
+    g.fillStyle = '#fff6df'; g.fillRect(x - r, y - r, 2 * r, 2 * r); tone(g, 'rgba(245,185,31,.55)', 10, .5, (a, b) => Math.hypot(a - x - 26, b - y - 30) / r - .72, [x - r, y - r, x + r, y + r]);
+    g.translate(x, y); g.rotate(-.05); g.fillStyle = INK; g.font = '88px Anton'; g.textAlign = 'center'; g.fillText('#8841', 0, 34); g.restore();
+    g.lineWidth = 26; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(x + 12, y + 16, r, 0, 6.29); g.filter = 'blur(6px)'; g.stroke(); g.filter = 'none';
+    g.strokeStyle = INK; g.lineWidth = 24; g.beginPath(); g.arc(x, y, r, 0, 6.29); g.stroke(); g.strokeStyle = YEL; g.lineWidth = 6; g.beginPath(); g.arc(x, y, r + 6, 3.3, 5.6); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r - 28, 3.6, 4.3); g.stroke();
+  });
+
+  // the lamp and the beam under it
+  st.add(2700, (g) => { const b = g.createLinearGradient(0, 200, 0, 1300); b.addColorStop(0, 'rgba(255,214,110,.30)'); b.addColorStop(1, 'rgba(255,214,110,0)'); g.fillStyle = b; g.filter = 'blur(10px)'; g.beginPath(); g.moveTo(330, 196); g.lineTo(540, 196); g.lineTo(1010, 1360); g.lineTo(-150, 1360); g.fill(); }, { blend: 'screen', sharp: true });
+  st.add(1500, (g) => { g.fillStyle = INK; g.fillRect(430, -O, 7, 330 + O - 200); const s = new Path2D('M 402 84 L 464 84 C 474 120 560 152 604 206 L 262 206 C 306 152 392 120 402 84 Z'); rimmed(g, s, { fill: '#17191e', w: 5, c: '#8a6a1c' }); g.fillStyle = '#ffe9a8'; g.beginPath(); g.ellipse(433, 206, 171, 15, 0, 0, 6.29); g.fill(); });
+
+  // the desk edge, too close to focus on
+  st.add(1050, (g) => {
+    g.fillStyle = '#0b0c0f'; g.fill(new Path2D('M -260 1700 L 1340 1610 L 1340 2200 L -260 2200 Z')); g.fillStyle = 'rgba(245,185,31,.5)'; g.fill(new Path2D('M -260 1700 L 700 1646 L 700 1652 L -260 1710 Z'));
+    const mug = new Path2D('M 66 1500 L 286 1500 L 272 1760 L 80 1760 Z'); rimmed(g, mug, { fill: '#17191e', w: 6, c: '#c8961c' }); g.lineWidth = 30; g.strokeStyle = '#17191e'; g.beginPath(); g.arc(290, 1612, 56, -1.4, 1.5); g.stroke(); g.fillStyle = '#3c2f10'; g.beginPath(); g.ellipse(176, 1500, 110, 20, 0, 0, 6.29); g.fill();
+    g.save(); g.translate(760, 1720); g.rotate(-.05); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#8d8673' : BONE; g.fillRect(-10 + i * 5, -i * 13, 330, 11); } g.restore();
+  });
+  // caption, printed like a subtitle card
+  st.add(1000, (g) => { const t = 'Same order. Paid twice.'; g.font = '800 47px Flex'; const w = g.measureText(t).width, x = 68, y = 1220; g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x + 9, y - 52, w + 44, 84); g.fillStyle = BONE; g.fill(cutPath(rect(x, y - 62, w + 44, 84), { seed: 6, wob: 1 })); g.fillStyle = INK; g.fillText(t, x + 22, y - 4); }, { sharp: true });
+  st.render(c); if (q.has('zones')) zones(c);
+})();
+</script>
