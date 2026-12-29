@@ -1,0 +1,59 @@
+name: Practice run (writes and renders, posts nothing)
+# The daily reel without any step that can publish. Runs when this file changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [revive]
+    paths: [.github/workflows/practice.yml]
+
+jobs:
+  practice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # saves what the run cost, on the reels branch
+      id-token: write   # signs in to Claude
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/voila/models
+          key: kokoro-82m-v1-${{ hashFiles('factory/config.json') }}
+          restore-keys: kokoro-82m-v1-
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+      - name: Memory and spend so far
+        run: |
+          git fetch -q origin reels
+          git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/history.json"
+          echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json" >> "$GITHUB_ENV"
+          node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
+          echo "MEDIAMONKEY_LEDGER=$RUNNER_TEMP/spend.json" >> "$GITHUB_ENV"
+          echo "MEDIAMONKEY_RUN_ID=${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_ENV"
+      - name: Write, fact check and render
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/github-identity
+          MEDIAMONKEY_FFPROBE: /usr/bin/ffprobe
+        run: node factory/make.mjs --auto
+      - name: Save what it cost
+        if: always() && env.MEDIAMONKEY_LEDGER != ''
+        run: |
+          cat "$MEDIAMONKEY_LEDGER"
+          factory/push-state.sh "spend: $MEDIAMONKEY_RUN_ID" \
+            'node "$REPO/factory/state.mjs" ledger-save state/spend.json "$MEDIAMONKEY_LEDGER" "$MEDIAMONKEY_RUN_ID"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: practice
+          retention-days: 14
+          path: |
+            out/**/reel.mp4
+            out/**/caption.txt
+            out/**/script.json
