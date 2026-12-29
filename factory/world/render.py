@@ -41,7 +41,6 @@ sc.view_settings.exposure = .4   # watched on phones, often in daylight
 r.image_settings.file_format = 'PNG'
 
 cam = sc.camera
-cam.rotation_mode = 'XYZ'
 for o in sc.objects:   # only the camera blurs; hair with motion steps is very slow
     if o != cam: o.cycles.use_motion_blur = False
 r.use_motion_blur, r.motion_blur_shutter = bool(a.blur), .5
@@ -49,12 +48,13 @@ r.use_motion_blur, r.motion_blur_shutter = bool(a.blur), .5
 def shoot(t, path):
     if a.blur:   # the camera is keyed around the frame, so fast moves smear like a real shutter
         cam.animation_data_clear()
+        cam.rotation_mode = 'QUATERNION'   # eulers wrap at 180 degrees and the blur would spin right round
         prev = None
         for f, dt in ((9, -1 / a.fps), (11, 1 / a.fps), (10, 0)):
-            pose(t + dt)
-            if prev: cam.rotation_euler.make_compatible(prev)
-            prev = cam.rotation_euler.copy()
-            cam.keyframe_insert('location', frame=f); cam.keyframe_insert('rotation_euler', frame=f)
+            cam.rotation_mode = 'XYZ'; pose(t + dt); q = cam.rotation_euler.to_quaternion(); cam.rotation_mode = 'QUATERNION'
+            if prev and q.dot(prev) < 0: q.negate()
+            prev = q.copy(); cam.rotation_quaternion = q
+            cam.keyframe_insert('location', frame=f); cam.keyframe_insert('rotation_quaternion', frame=f)
         sc.frame_set(10)
     else:
         pose(t)

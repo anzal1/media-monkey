@@ -1,1 +1,1 @@
-{ "shot": "open", "frames": "0:228", "args": "--scale 67 --samples 40 --blur 1" }
+{ "shot": "open", "frames": "0:228", "args": "--scale 67 --samples 64 --blur 1", "take": 2 }
