@@ -1,6 +1,7 @@
 # The acting world: bright rooms, close faces. The monkey's face is rebuilt from a few
 # numbers every frame, so an expression is data: brows, lids, gaze, mouth.
 import bpy, bmesh, math, random, os
+import numpy as np
 from mathutils import Vector, Matrix, noise
 from kit import *
 from kit import _nt, _n, _noise, _ramp, _bump, _mats
@@ -70,18 +71,33 @@ def fuzz(ob, count, length, keep=None, thick=.0024, seed=1, droop=0):
     return s
 
 
+_icos = {}
+
+
+def _ico(n):
+    if n not in _icos:
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=n, radius=1); bm.verts.ensure_lookup_table()
+        _icos[n] = (np.array([v.co for v in bm.verts]), np.array([[v.index for v in f.verts] for f in bm.faces])); bm.free()
+    return _icos[n]
+
+
 def fuse(name, blobs, mat, parent, voxel, smooth, cut=()):
     """Union of ellipsoids, minus others, melted into one soft surface."""
-    def mk(items):
-        bm = bmesh.new()
+    def mk(n, items):   # straight into arrays: growing one bmesh sphere by sphere is very slow
+        vs, fs, at = [], [], 0
         for c, r, sc in items:
-            bmesh.ops.create_icosphere(bm, subdivisions=4, radius=r, matrix=Matrix.Translation(c) @ Matrix.Diagonal((*sc, 1)))
-        return bm
-    ob = mesh_ob(name, mk(blobs), mat, parent)
+            v, f = _ico(4 if r > .1 else 3 if r > .016 else 2)
+            vs.append(v * (r * np.array(sc)) + np.array(c)); fs.append(f + at); at += len(v)
+        vs, fs = np.concatenate(vs), np.concatenate(fs)
+        me = bpy.data.meshes.new(n)
+        me.from_pydata(vs, (), fs); me.update()
+        if mat: me.materials.append(mat)
+        return link(bpy.data.objects.new(n, me), parent)
+    ob = mk(name, blobs)
     r = ob.modifiers.new('r', 'REMESH'); r.mode, r.voxel_size, r.use_smooth_shade = 'VOXEL', voxel, True
     s = ob.modifiers.new('s', 'SMOOTH'); s.iterations, s.factor = smooth, .6
     if cut:
-        co = mesh_ob(name + '-cut', mk(cut), mat, parent)
+        co = mk(name + '-cut', cut)
         r2 = co.modifiers.new('r', 'REMESH'); r2.mode, r2.voxel_size = 'VOXEL', voxel
         b = ob.modifiers.new('b', 'BOOLEAN'); b.operation, b.object, b.solver = 'DIFFERENCE', co, 'EXACT'
         r3 = ob.modifiers.new('r3', 'REMESH'); r3.mode, r3.voxel_size, r3.use_smooth_shade = 'VOXEL', voxel, True
@@ -94,40 +110,74 @@ def fuse(name, blobs, mat, parent, voxel, smooth, cut=()):
     return ob
 
 
-def actor(face='calm', hoodie=(.030, .036, .050), hair=(.055, .026, .014), strings=COL['orange'], eye=(.34, .13, .03), look=(0, 0, 0), hands=None, glasses=False, visor=None, name='a'):
-    """Head and shoulders to the waist, built to be seen close. Faces -y. Origin at the waist."""
-    F = dict(FACES[face]) if isinstance(face, str) else dict(face)
-    root = empty('actor-' + name)
-    COL['h' + name] = hoodie
-    hood_m = cloth('h' + name)
-    furm = plain('fur' + name, hair, .62)
-    tuftm = plain('tuft' + name, tuple(x * .75 for x in hair), .85)
-    ink = plain('ink', (.006, .005, .005), .25)
-    sk = skin()
-    # torso
-    L, R = (hands or {}).get('L', (-.20, -.13, .06)), (hands or {}).get('R', (.20, -.13, .06))
-    bl = [((0, 0, .10), .185, (1, .82, 1.1)), ((0, .005, .26), .150, (1.12, .84, .86)), ((0, 0, -.05), .19, (1, .84, .8))]
-    def limb(a, b, ra, rb, n=14):
-        a, b = Vector(a), Vector(b)
-        return [(a.lerp(b, i / n), ra + (rb - ra) * i / n, (1, 1, 1)) for i in range(n + 1)]
-    for sx, h in ((-1, Vector(L)), (1, Vector(R))):
-        sh = Vector((sx * .142, 0, .275)); d = h - sh
-        el = sh + d * .5 + Vector((sx * .085, .02, -.075))
-        bl += limb(sh, el, .072, .062) + limb(el, h - (h - el).normalized() * .045, .062, .050)
-    for i in range(36):   # the hood, down, lying round the neck
-        a = i / 36 * 2 * math.pi; back = max(0, math.sin(a))
-        bl.append(((.132 * math.cos(a), .108 * math.sin(a) + .012 + back * .035, .372 + .018 * back), .040 + .026 * back, (1, 1, 1)))
-    body = fuse('body', bl, hood_m, root, .0075, 8)
-    for v in body.data.vertices:
-        k = noise.noise(Vector((v.co.x * 8, v.co.y * 8, v.co.z * 4))) * .5 + noise.noise(Vector((v.co.x * 21 + 4, v.co.y * 21, v.co.z * 10))) * .22
-        v.co += v.normal * k * .020
-    st = plain('string' + name, strings, .7)
-    for sx in (-1, 1):
-        tube([(sx * .042, -.128, .352), (sx * .050, -.158, .30), (sx * .046, -.166, .24), (sx * .052, -.164, .185)], .0068, st, root)
-    # hands: palm, four fingers, a thumb
-    for sx, h, nm in ((-1, Vector(L), 'L'), (1, Vector(R), 'R')):
-        pose = (hands or {}).get(nm + 'pose', 'fist'); rot = (hands or {}).get(nm + 'rot', (0, 0, 0))
-        hd = empty('hand', h, root); hd.rotation_euler = rot
+def _limb(a, b, ra, rb, n=14):
+    a, b = Vector(a), Vector(b)
+    return [(a.lerp(b, i / n), ra + (rb - ra) * i / n, (1, 1, 1)) for i in range(n + 1)]
+
+
+class Actor:
+    """Head and shoulders to the waist, built to be seen close. Faces -y, origin at the waist.
+    Fur, eyes and hands are built once. set() rebuilds only the sleeves, mouth, lids and brows,
+    and only when their numbers change, so it can be called on every frame."""
+    REST = dict(L=(-.20, -.13, .06), R=(.20, -.13, .06), Lpose='fist', Rpose='fist', Lrot=(0, 0, 0), Rrot=(0, 0, 0))
+
+    def __init__(self, name='a', hoodie=(.030, .036, .050), hair=(.055, .026, .014), strings=COL['orange'], eye=(.34, .13, .03), glasses=False, visor=None):
+        self.name, self.made, self.keys = name, {}, {}
+        self.root = root = empty('actor-' + name)
+        COL['h' + name] = hoodie
+        self.hood = cloth('h' + name)
+        furm = self.fur = plain('fur' + name, hair, .62)
+        tuftm = plain('tuft' + name, tuple(x * .75 for x in hair), .85)
+        ink = plain('ink', (.006, .005, .005), .25)
+        sk = self.sk = skin()
+        st = plain('string' + name, strings, .7)
+        for sx in (-1, 1):
+            tube([(sx * .042, -.128, .352), (sx * .050, -.158, .30), (sx * .046, -.166, .24), (sx * .052, -.164, .185)], .0068, st, root)
+        self.hands = {}
+        for sx, nm in ((-1, 'L'), (1, 'R')):
+            hd = empty('hand', (0, 0, 0), root)
+            self.hands[nm] = (hd, {p: self._hand(sx, p, hd) for p in ('fist', 'open', 'point')})
+        head = self.head = empty('head', (0, -.004, .545), root)
+        skull = ball(.178, (0, .012, .012), furm, head, (1.02, .96, 1.0), seg=72, name='skull')
+        for sx in (-1, 1): ball(.0060, (sx * .0125, -.2215, -.024), ink, head, (1, .5, .72), seg=16)
+        self.eyes = []
+        for sx in (-1, 1):
+            e = empty('eye', (sx * .055, -.150, .034), head)
+            ball(.047, (0, 0, 0), plain('white', (.90, .88, .84), .10, coat=1), e, (.96, .80, 1.10), seg=48)
+            g = empty('gaze', (0, 0, 0), e)
+            ball(.0250, (0, -.0290, 0), iris(eye), g, (1, .46, 1), seg=48)
+            pu = ball(.0125, (0, -.0378, 0), ink, g, (1, .42, 1), seg=32)
+            ball(.0046, (.010, -.0418, .011), glow('catch', (1, 1, 1), 3), g, (1, .4, 1), seg=16)
+            self.eyes.append((sx, e, g, pu))
+        for sx in (-1, 1):   # ears
+            ea = ball(.080, (sx * .200, .020, .010), furm, head, (.36, .72, 1), rot=(0, 0, sx * .55), name='ear')
+            ball(.062, (sx * .207, -.004, .008), sk, head, (.30, .60, 1), rot=(0, 0, sx * .55), seg=40)
+            fuzz(ea, 1700, .016, thick=.0020)
+        fuzz(skull, 9000, .024, lambda c: not (c.normalized().y < -.60 and c.normalized().z < .60) and c.z > -.150, thick=.0022, droop=.004)
+        # the tuft: a small mound with long fur swept up and to one side
+        tf = ball(.052, (0, -.055, .172), tuftm, head, (1.15, 1.2, .55), seg=40, name='tuft')
+        ts = fuzz(tf, 300, .026, lambda c: c.z > .002, thick=.0030, seed=5)
+        ts.object_align_factor = (.016, -.014, .010); ts.normal_factor = .012; ts.factor_random = .012; ts.clump_factor, ts.clump_shape = .92, .35; ts.roughness_2 = .016; ts.child_length = 1
+        if glasses:
+            gm = metal('brass', .24)
+            for sx in (-1, 1):
+                c = Vector((sx * .057, -.203, .030))
+                tube([c + Vector((.052 * math.cos(q / 20 * 2 * math.pi), .010 * abs(math.cos(q / 20 * 2 * math.pi)) , .050 * math.sin(q / 20 * 2 * math.pi))) for q in range(22)], .0034, gm, head)
+            tube([(-.010, -.205, .034), (0, -.211, .040), (.010, -.205, .034)], .0034, gm, head)
+            for sx in (-1, 1): tube([(sx * .108, -.196, .034), (sx * .17, -.12, .036), (sx * .195, -.01, .034)], .0034, gm, head)
+        if visor:
+            vm = plain('visor', visor, .25, coat=.8)
+            band = lathe([(.187, -.012), (.192, 0), (.187, .012)], vm, head, (0, .004, .108), seg=80); band.rotation_euler = (.16, 0, 0)
+            bm = bmesh.new(); n = 30; rows = []
+            for j in range(6):
+                q = j / 5
+                rows.append([bm.verts.new(((.190 + q * .035) * math.sin((i / n * 2 - 1) * 1.15), -(.186 + q * .115) * math.cos((i / n * 2 - 1) * 1.15), .128 - q * .010 + .010 * math.cos((i / n * 2 - 1) * 1.5))) for i in range(n + 1)])
+            for a, b in zip(rows, rows[1:]):
+                for i in range(n): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+            br = mesh_ob('brim', bm, vm, head, smooth=True); so = br.modifiers.new('so', 'SOLIDIFY'); so.thickness = .005
+
+    def _hand(self, sx, pose, hd):
+        limb = _limb
         hs = [((0, 0, 0), .040, (1, .62, 1.05))]
         if pose == 'open':
             for k in range(4):
@@ -145,72 +195,102 @@ def actor(face='calm', hoodie=(.030, .036, .050), hair=(.055, .026, .014), strin
                 x = -.028 + k * .019
                 hs += limb((x, -.010, .026), (x, -.044, .018), .0130, .0130, 6) + limb((x, -.044, .018), (x, -.040, -.020), .0130, .0115, 6)
             hs += limb((-sx * .028, -.012, -.004), (-sx * .010, -.058, -.004), .0130, .0115, 8)
-        fuse('hand', hs, sk, hd, .0042, 5)
-    # head
-    head = empty('head', (0, -.004, .545), root); head.rotation_euler = look
-    skull = ball(.178, (0, .012, .012), furm, head, (1.02, .96, 1.0), seg=72, name='skull')
-    w, h, sm = F['w'], F['h'], F['smile']
-    drop = max(0, h - .02) * .9
-    fb = [((sx * .060, -.112, .040), .080, (1, .74, 1.04)) for sx in (-1, 1)] + [((sx * .080, -.112, -.036), .066, (1, .86, .92)) for sx in (-1, 1)]
-    fb += [((0, -.140, -.052 - drop * .15), .090, (1.12, .78, .74 + drop * 2)), ((0, -.128, -.098 - drop), .066, (1.05, .84, .72)), ((0, -.120, -.01), .078, (1.1, .80, 1))]
-    fb += [((0, -.206, -.022), .021, (1.35, .8, .85))]
-    cut = []
-    mz = -.082 - drop * .55
-    for i in range(17):   # mouth opening follows the smile curve
-        u = i / 16 * 2 - 1
-        cut.append(((u * w, -.205 + abs(u) ** 2 * .030, mz + sm * u * u), max(.0032, h * .62 * math.sqrt(max(0, 1 - u * u * .92))), (.55, 2.2, 1)))
-    f = fuse('face', fb, sk, head, .0040, 12, cut)
-    if h > .008:
-        ball(1, (0, -.158, mz - h * .10), plain('mouth', (.10, .012, .012), .5), head, (w * 1.05, .040, h * .85), seg=32)
-        ball(1, (0, -.178, mz - h * .42), plain('tongue', (.72, .12, .11), .3, sss=.3, coat=.5), head, (w * .62, .030, h * .30), seg=32)
-        t = fuse('teeth', [((u / 5 * w * .66, -.186 + (u / 5) ** 2 * .018, mz + h * .50 + sm * (u / 5) ** 2 * .7), .0105, (1, .6, 1)) for u in range(-5, 6)], plain('teeth', (.93, .89, .80), .18, coat=1), head, .0022, 3)
-    for sx in (-1, 1): ball(.0060, (sx * .0125, -.2215, -.024), ink, head, (1, .5, .72), seg=16)
-    # eyes
-    gx, gz = F['gaze']; pu = F.get('pupil', 1)
-    for sx in (-1, 1):
-        e = empty('eye', (sx * .055, -.150, .034), head)
-        ball(.047, (0, 0, 0), plain('white', (.90, .88, .84), .10, coat=1), e, (.96, .80, 1.10), seg=48)
-        g = empty('gaze', (0, 0, 0), e); g.rotation_euler = (gz * .55, 0, gx * .55 - sx * .05)
-        ir = ball(.0250, (0, -.0290, 0), iris(eye), g, (1, .46, 1), seg=48)
-        ball(.0125 * pu, (0, -.0378, 0), ink, g, (1, .42, 1), seg=32)
-        ball(.0046, (.010, -.0418, .011), glow('catch', (1, 1, 1), 3), g, (1, .4, 1), seg=16)
-        for up, amt in ((1, F['lid']), (-1, F['low'])):
-            bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=32, radius=.0498)
-            zc = (1 - amt * 2) * .0498 if up > 0 else -(1 - amt * 2) * .0498
-            if abs(zc) >= .0497: bm.free(); continue
-            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, zc), plane_no=(0, 0, up), clear_inner=True)
-            ld = mesh_ob('lid', bm, sk, e, smooth=True); ld.scale = (.985, .84, 1.10); ld.rotation_euler = (0, -sx * F['tilt'] * .5 * up, 0)
-            so = ld.modifiers.new('so', 'SOLIDIFY'); so.thickness, so.offset = .0035, 1
-        bz = .104 + F['brow']; ti = F['tilt'] * .055
-        p = [(sx * .020, -.166, bz + ti), (sx * .050, -.172, bz + .012 + ti * .3), (sx * .082, -.154, bz + .004 - ti * .5), (sx * .104, -.126, bz - .012 - ti)]
-        br = tube(p, .0105, furm, head, radii=[.8, 1.2, 1.0, .35])
-    for sx in (-1, 1):   # ears
-        ea = ball(.080, (sx * .200, .020, .010), furm, head, (.36, .72, 1), rot=(0, 0, sx * .55), name='ear')
-        ball(.062, (sx * .207, -.004, .008), sk, head, (.30, .60, 1), rot=(0, 0, sx * .55), seg=40)
-        fuzz(ea, 1700, .016, thick=.0020)
-    fuzz(skull, 9000, .024, lambda c: not (c.normalized().y < -.60 and c.normalized().z < .60) and c.z > -.150, thick=.0022, droop=.004)
-    # the tuft: a small mound with long fur swept up and to one side
-    tf = ball(.052, (0, -.055, .172), tuftm, head, (1.15, 1.2, .55), seg=40, name='tuft')
-    ts = fuzz(tf, 300, .026, lambda c: c.z > .002, thick=.0030, seed=5)
-    ts.object_align_factor = (.016, -.014, .010); ts.normal_factor = .012; ts.factor_random = .012; ts.clump_factor, ts.clump_shape = .92, .35; ts.roughness_2 = .016; ts.child_length = 1
-    if glasses:
-        gm = metal('brass', .24)
-        for sx in (-1, 1):
-            c = Vector((sx * .057, -.203, .030))
-            tube([c + Vector((.052 * math.cos(q / 20 * 2 * math.pi), .010 * abs(math.cos(q / 20 * 2 * math.pi)) , .050 * math.sin(q / 20 * 2 * math.pi))) for q in range(22)], .0034, gm, head)
-        tube([(-.010, -.205, .034), (0, -.211, .040), (.010, -.205, .034)], .0034, gm, head)
-        for sx in (-1, 1): tube([(sx * .108, -.196, .034), (sx * .17, -.12, .036), (sx * .195, -.01, .034)], .0034, gm, head)
-    if visor:
-        vm = plain('visor', visor, .25, coat=.8)
-        band = lathe([(.187, -.012), (.192, 0), (.187, .012)], vm, head, (0, .004, .108), seg=80); band.rotation_euler = (.16, 0, 0)
-        bm = bmesh.new(); n = 30; rows = []
-        for j in range(6):
-            q = j / 5
-            rows.append([bm.verts.new(((.190 + q * .035) * math.sin((i / n * 2 - 1) * 1.15), -(.186 + q * .115) * math.cos((i / n * 2 - 1) * 1.15), .128 - q * .010 + .010 * math.cos((i / n * 2 - 1) * 1.5))) for i in range(n + 1)])
-        for a, b in zip(rows, rows[1:]):
-            for i in range(n): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
-        br = mesh_ob('brim', bm, vm, head, smooth=True); so = br.modifiers.new('so', 'SOLIDIFY'); so.thickness = .005
-    return {'root': root, 'head': head}
+        return fuse('hand', hs, self.sk, hd, .0042, 5)
+
+    def _swap(self, part, key, make):
+        """Rebuild a part when its numbers change."""
+        if self.keys.get(part) == key: return
+        for o in self.made.get(part, ()):
+            d = o.data; bpy.data.objects.remove(o)
+            if d and not d.users: (bpy.data.curves if isinstance(d, bpy.types.Curve) else bpy.data.meshes).remove(d)
+        before = set(bpy.context.scene.objects)
+        make()
+        self.made[part] = [o for o in bpy.context.scene.objects if o not in before]
+        self.keys[part] = key
+
+    def _body(self, L, R):
+        root, limb = self.root, _limb
+        bl = [((0, 0, .10), .185, (1, .82, 1.1)), ((0, .005, .26), .150, (1.12, .84, .86)), ((0, 0, -.05), .19, (1, .84, .8))]
+        for sx, h in ((-1, Vector(L)), (1, Vector(R))):
+            sh = Vector((sx * .142, 0, .275)); d = h - sh
+            el = sh + d * .5 + Vector((sx * .085, .02, -.075))
+            bl += limb(sh, el, .072, .062) + limb(el, h - (h - el).normalized() * .045, .062, .050)
+        hood_m = self.hood
+        for i in range(36):   # the hood, down, lying round the neck
+            a = i / 36 * 2 * math.pi; back = max(0, math.sin(a))
+            bl.append(((.132 * math.cos(a), .108 * math.sin(a) + .012 + back * .035, .372 + .018 * back), .040 + .026 * back, (1, 1, 1)))
+        body = fuse('body', bl, hood_m, root, .0075, 8)
+        # soft folds; normals are read first because touching a vertex recomputes them all
+        me = body.data; n = len(me.vertices); co, no = np.empty(n * 3), np.empty(n * 3)
+        me.vertices.foreach_get('co', co); me.vertices.foreach_get('normal', no)
+        co, no = co.reshape(-1, 3), no.reshape(-1, 3)
+        k = [noise.noise((x * 8, y * 8, z * 4)) * .5 + noise.noise((x * 21 + 4, y * 21, z * 10)) * .22 for x, y, z in co.tolist()]
+        me.vertices.foreach_set('co', (co + no * (np.array(k)[:, None] * .020)).ravel()); me.update()
+
+    def _face(self, w, h, sm):
+        head, sk = self.head, self.sk
+        drop = max(0, h - .02) * .9
+        fb = [((sx * .060, -.112, .040), .080, (1, .74, 1.04)) for sx in (-1, 1)] + [((sx * .080, -.112, -.036), .066, (1, .86, .92)) for sx in (-1, 1)]
+        fb += [((0, -.140, -.052 - drop * .15), .090, (1.12, .78, .74 + drop * 2)), ((0, -.128, -.098 - drop), .066, (1.05, .84, .72)), ((0, -.120, -.01), .078, (1.1, .80, 1))]
+        fb += [((0, -.206, -.022), .021, (1.35, .8, .85))]
+        cut = []
+        mz = -.082 - drop * .55
+        for i in range(17):   # mouth opening follows the smile curve
+            u = i / 16 * 2 - 1
+            cut.append(((u * w, -.205 + abs(u) ** 2 * .030, mz + sm * u * u), max(.0032, h * .62 * math.sqrt(max(0, 1 - u * u * .92))), (.55, 2.2, 1)))
+        f = fuse('face', fb, sk, head, .0040, 12, cut)
+        if h > .008:
+            ball(1, (0, -.158, mz - h * .10), plain('mouth', (.10, .012, .012), .5), head, (w * 1.05, .040, h * .85), seg=32)
+            ball(1, (0, -.178, mz - h * .42), plain('tongue', (.72, .12, .11), .3, sss=.3, coat=.5), head, (w * .62, .030, h * .30), seg=32)
+            t = fuse('teeth', [((u / 5 * w * .66, -.186 + (u / 5) ** 2 * .018, mz + h * .50 + sm * (u / 5) ** 2 * .7), .0105, (1, .6, 1)) for u in range(-5, 6)], plain('teeth', (.93, .89, .80), .18, coat=1), head, .0022, 3)
+
+    def _lids(self, F):
+        head, sk, furm = self.head, self.sk, self.fur
+        for sx, e, g, pu in self.eyes:
+            lid, low = F['lid'], F['low']
+            wk = F.get('wink', 0) if sx > 0 else 0
+            lid, low = lid + (.62 - lid) * wk, low + (.39 - low) * wk
+            for up, amt in ((1, lid), (-1, low)):
+                bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=32, radius=.0498)
+                zc = (1 - amt * 2) * .0498 * up
+                if abs(zc) >= .0497: bm.free(); continue
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, zc), plane_no=(0, 0, up), clear_inner=True)
+                ld = mesh_ob('lid', bm, sk, e, smooth=True); ld.scale = (.985, .84, 1.10); ld.rotation_euler = (0, -sx * F['tilt'] * .5 * up, 0)
+                so = ld.modifiers.new('so', 'SOLIDIFY'); so.thickness, so.offset = .0035, 1
+                if up > 0 and lid + low > .97:   # a shut eye needs a lash line or it reads as a lump
+                    ra = math.sqrt(.0535 ** 2 - zc * zc)
+                    ls = tube([(ra * math.sin(q) * .985, -ra * math.cos(q) * .84, zc * 1.10) for q in (-1.25, -.8, -.4, 0, .4, .8, 1.25)], .0034, plain('lash', (.05, .018, .010), .6), e, radii=[.5, 1, 1.1, 1.1, 1.1, 1, .5])
+                    ls.rotation_euler = ld.rotation_euler
+            shut = lid + low > .97   # shut: no iris, and the lids lie flat instead of bulging
+            g.scale = (0, 0, 0) if shut else (1, 1, 1); e.scale = (1, .62, 1) if shut else (1, 1, 1)
+            bz = .104 + F['brow'] - .014 * wk; ti = F['tilt'] * .055
+            p = [(sx * .020, -.166, bz + ti), (sx * .050, -.172, bz + .012 + ti * .3), (sx * .082, -.154, bz + .004 - ti * .5), (sx * .104, -.126, bz - .012 - ti)]
+            tube(p, .0105, furm, head, radii=[.8, 1.2, 1.0, .35])
+
+    def set(self, face='calm', hands=None, look=(0, 0, 0), loc=None, rot=None, squash=0, show=True):
+        F = dict(FACES[face]) if isinstance(face, str) else dict(face)
+        H = {**self.REST, **(hands or {})}
+        r3 = lambda v, n=3: tuple(round(x, n) for x in v)
+        self._swap('body', (r3(H['L']), r3(H['R'])), lambda: self._body(H['L'], H['R']))
+        for nm, (hd, poses) in self.hands.items():
+            hd.location, hd.rotation_euler = H[nm], H[nm + 'rot']
+            for p, o in poses.items(): o.hide_render = p != H[nm + 'pose']
+        k = r3((F['w'], max(.003, F['h']), F['smile']), 4)
+        self._swap('face', k, lambda: self._face(*k))
+        self._swap('lids', r3([F[x] for x in ('lid', 'low', 'tilt', 'brow')] + [F.get('wink', 0)]), lambda: self._lids(F))
+        gx, gz = F['gaze']
+        for sx, e, g, pu in self.eyes:
+            g.rotation_euler = (gz * .55, 0, gx * .55 - sx * .05); q = F.get('pupil', 1); pu.scale = (q, .42, q)
+        self.head.rotation_euler = look
+        if loc: self.root.location = loc
+        if rot: self.root.rotation_euler = rot
+        self.root.scale = (1 - squash * .5, 1 - squash * .5, 1 + squash)
+        return self
+
+
+def actor(face='calm', look=(0, 0, 0), hands=None, **kw):
+    a = Actor(**kw).set(face, hands, look)
+    return {'root': a.root, 'head': a.head}
 
 
 # ---------- the shop ----------
@@ -281,7 +361,7 @@ def shop(seed=2):
     for i, (x, y) in enumerate(((-1.1, 1.5), (.35, 1.75), (1.5, 1.4))):
         ball(.085, (x, y, 1.42), glow('lampw', (1, .72, .40), 14), seg=24)
         lathe([(.03, .16), (.05, .12), (.20, .0), (.19, -.01), (.03, .10)], metal('brass', .30), None, (x, y, 1.45), seg=40)
-    box((3.4, .72, .07), (0, -.40, -.09), wood((.42, .20, .08), 'counter'), bevel=.018)
+    box((3.4, 1.5, .07), (0, -.79, -.09), wood((.42, .20, .08), 'counter'), bevel=.018)
     area((-2.3, -1.6, 2.1), (0, 0, .4), 1.1, 95, (1, .80, .56), 'sun', spread=2.2)
     area((2.2, -2.0, 1.4), (0, 0, .4), 2.4, 26, (.72, .86, 1), 'sky')
     area((1.3, 1.5, 1.5), (0, 0, .5), .7, 60, (1, .66, .36), 'rim')

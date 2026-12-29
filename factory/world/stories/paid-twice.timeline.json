@@ -1,0 +1,68 @@
+{
+ "duration": 27.647,
+ "lines": [
+  {
+   "id": "tap",
+   "say": "You tap pay, and nothing happens.",
+   "wav": "tap.cut.wav",
+   "start": 0.3,
+   "end": 1.964
+  },
+  {
+   "id": "again",
+   "say": "So you tap again.",
+   "wav": "again.cut.wav",
+   "start": 2.214,
+   "end": 3.16
+  },
+  {
+   "id": "oops",
+   "say": "Now you've paid twice.",
+   "wav": "oops.cut.wav",
+   "start": 3.71,
+   "end": 4.88
+  },
+  {
+   "id": "lost",
+   "say": "The first payment worked. Only the reply got lost.",
+   "wav": "lost.cut.wav",
+   "start": 5.58,
+   "end": 8.442
+  },
+  {
+   "id": "blind",
+   "say": "And to the shop, a retry looks just like a second order.",
+   "wav": "blind.cut.wav",
+   "start": 8.692,
+   "end": 11.608
+  },
+  {
+   "id": "number",
+   "say": "So put a number on the order, before the first tap. Every retry carries the same one.",
+   "wav": "number.cut.wav",
+   "start": 12.058,
+   "end": 16.642
+  },
+  {
+   "id": "same",
+   "say": "Same number? Don't charge. Hand back the first receipt.",
+   "wav": "same.cut.wav",
+   "start": 16.992,
+   "end": 19.972
+  },
+  {
+   "id": "catch",
+   "say": "But same number, different amount? Refuse it. That's a bug, not a retry.",
+   "wav": "catch.cut.wav",
+   "start": 20.422,
+   "end": 24.315
+  },
+  {
+   "id": "name",
+   "say": "That number is called an idempotency key.",
+   "wav": "name.cut.wav",
+   "start": 24.715,
+   "end": 26.747
+  }
+ ]
+}

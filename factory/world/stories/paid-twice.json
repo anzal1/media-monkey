@@ -1,0 +1,15 @@
+{
+  "slug": "paid-twice",
+  "source": "https://docs.stripe.com/api/idempotent_requests",
+  "lines": [
+    { "id": "tap",    "say": "You tap pay, and nothing happens.", "after": 0.25 },
+    { "id": "again",  "say": "So you tap again.", "after": 0.55 },
+    { "id": "oops",   "say": "Now you've paid twice.", "after": 0.7 },
+    { "id": "lost",   "say": "The first payment worked. Only the reply got lost.", "after": 0.25 },
+    { "id": "blind",  "say": "And to the shop, a retry looks just like a second order.", "after": 0.45 },
+    { "id": "number", "say": "So put a number on the order, before the first tap. Every retry carries the same one.", "after": 0.35 },
+    { "id": "same",   "say": "Same number? Don't charge. Hand back the first receipt.", "after": 0.45 },
+    { "id": "catch",  "say": "But same number, different amount? Refuse it. That's a bug, not a retry.", "after": 0.4 },
+    { "id": "name",   "say": "That number is called an idempotency key.", "after": 0.9 }
+  ]
+}

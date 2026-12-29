@@ -1,11 +1,12 @@
+# python render.py --shot paid-twice --frames 0:664 --out dir    a whole story
 # python render.py --shot gate --t 0 --out out.png          one still
 # python render.py --shot open --frames 0:192 --step 20 --offset 3 --out dir   every 20th frame
 # Runs inside Blender (blender -b -P render.py -- ...) or with `pip install bpy`.
 import sys, os, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
-import kit, rooms, toon
-SHOTS = {**rooms.SHOTS, **toon.SHOTS}
+import kit, rooms, toon, paid_twice
+SHOTS = {**rooms.SHOTS, **toon.SHOTS, **paid_twice.SHOTS}
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 ap = argparse.ArgumentParser()
