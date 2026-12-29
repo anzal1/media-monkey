@@ -95,24 +95,24 @@
     },
     "script": {
       "model": "claude-sonnet-5-6",
-      "effort": "medium",
-      "maxTokens": 16000
+      "effort": "low",
+      "maxTokens": 40000
     },
     "repair": {
       "model": "claude-sonnet-5-6",
       "effort": "low",
-      "maxTokens": 16000
+      "maxTokens": 24000
     },
     "factCheck": {
       "model": "claude-sonnet-5-6",
       "effort": "medium",
       "maxTokens": 12000,
-      "maxSearches": 5
+      "maxSearches": 3
     },
     "scenes": {
       "model": "claude-sonnet-5-6",
       "effort": "low",
-      "maxTokens": 12000
+      "maxTokens": 10000
     }
   },
   "budget": {

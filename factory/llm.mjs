@@ -230,7 +230,13 @@ async function askCli({ label, prompt, system, schema, search, effort, model }) 
     ...(schema ? ['--json-schema', JSON.stringify(schema)] : []),
     '--no-session-persistence', '--safe-mode',
   ], prompt, env);
-  // modelUsage covers every model the CLI used, the search helper included
+  // modelUsage covers every model the CLI used, the search helper included.
+  // It can answer with another model (an organisation restriction does that
+  // silently), which would put one model's numbers under another's name.
+  const served = Object.keys(res.modelUsage || {});
+  if (served.length && !served.some((k) => k.startsWith(model))) {
+    throw new BudgetError(`claude -p answered with ${served.join(', ')} instead of ${model}`);
+  }
   for (const [name, u] of Object.entries(res.modelUsage || {})) {
     const usage = {
       input_tokens: u.inputTokens, output_tokens: u.outputTokens,
@@ -239,7 +245,7 @@ async function askCli({ label, prompt, system, schema, search, effort, model }) 
     };
     const known = Object.keys(PRICES).find((k) => name.startsWith(k));
     record(null, {
-      label, model: name, ...countsOf(usage),
+      label, model: name, turns: res.num_turns, ...countsOf(usage),
       usd: known ? costOf(known, usage) : u.costUSD || 0,
     });
   }
@@ -267,7 +273,7 @@ export async function ask(o) {
   const call = {
     ...o,
     model: settings.model || o.model || job.model || DEFAULT_MODEL,
-    effort: o.effort || job.effort || 'medium',
+    effort: settings.effort?.[o.label] || o.effort || job.effort || 'medium',
     maxTokens: o.maxTokens || job.maxTokens || 8000,
     search: o.search ? { maxUses: o.search.maxUses || job.maxSearches || 3 } : null,
   };

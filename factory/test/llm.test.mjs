@@ -13,7 +13,7 @@ delete process.env.GITHUB_ACTIONS;
 
 const { ask, configureLLM, costOf, BudgetError } = await import('../llm.mjs');
 const { loadLedger, branchLedger, mergeLedger } = await import('../state.mjs');
-const { writeScript, factCheck, FactCheckError } = await import('../script.mjs');
+const { writeScript, factCheck, validate, FactCheckError } = await import('../script.mjs');
 const { supplyTopics } = await import('../topics.mjs');
 const { writeScenes } = await import('../explainer/scenes.mjs');
 
@@ -28,6 +28,7 @@ let n = 0;
 const open = { perRunUsd: 100, dailyUsd: 100, monthlyUsd: 100 };
 const broke = { perRunUsd: 0.0001, dailyUsd: 100, monthlyUsd: 100 };
 function use(client, budget = open) {
+  // pass null to run under the caps in config.json
   configureLLM();
   configureLLM({ client, budget, ledger: path.join(dir, `ledger-${++n}.json`), runId: 'r1', sleep: async () => {} });
   return client;
@@ -127,4 +128,39 @@ test('two runs merge instead of overwriting', () => {
   const afterB = mergeLedger(afterA, { old: row(1), b: row(3) }, 'b');
   assert.deepEqual(Object.keys(afterB).sort(), ['a', 'b', 'old']);
   assert.deepEqual(mergeLedger(afterB, {}, 'c'), afterB);
+});
+
+test('a headline cut from the beat ends in one full stop', () => {
+  const tail = 'Then it writes every batch of rows into temporary files on the disk and reads them all back later, one pass at a time, until the join is done and the rows are sent on.';
+  const beats = Array.from({ length: 10 }, (_, i) => ({ text: `Postgres does not stop. ${i} ${tail}`, accent: [], source: 'docs' }));
+  const s = validate({ hook: 'Your join just spilled.', beats, cta: 'save this', caption: 'c' }, 't', 'en', { lenientLength: true });
+  assert.equal(s.beats[0].headline, 'Postgres does not stop.');
+});
+
+// Token counts measured with write-eval (Haiku, the largest seen), priced at the
+// configured models. Each reply must fit its max_tokens and the real caps.
+const MEASURED = {
+  topics: { input_tokens: 30_000, output_tokens: 3000, server_tool_use: { web_search_requests: 2 } }, // assumed, not measured
+  script: { cache_creation_input_tokens: 6000, output_tokens: 10_846 },
+  factCheck: { input_tokens: 31_132, cache_creation_input_tokens: 7786, output_tokens: 4822, server_tool_use: { web_search_requests: 2 } },
+  repair: { cache_creation_input_tokens: 9000, output_tokens: 10_846 },
+  scenes: { cache_creation_input_tokens: 7945, output_tokens: 5451 },
+};
+
+test('a normal run at measured sizes stays inside the configured caps', async () => {
+  for (const [jobs, max] of [
+    [['topics', 'script', 'factCheck', 'scenes', 'scenes', 'scenes'], {}],
+    // a series episode (no topic search) whose facts needed a repair
+    [['script', 'factCheck', 'repair', 'scenes', 'scenes', 'scenes'], {}],
+    // the biggest script seen, at medium effort, still fits its limit
+    [['script'], { script: 32_799 }],
+  ]) {
+    let job;
+    const c = use(fake((body) => {
+      assert.ok((max[job] || MEASURED[job].output_tokens) < body.max_tokens, `${job} would be cut off`);
+      return reply('ok', { usage: MEASURED[job] });
+    }), null);
+    for (job of jobs) await ask({ label: job, prompt: 'x'.repeat(20_000), search: ['topics', 'factCheck'].includes(job) });
+    assert.equal(c.sent.length, jobs.length);
+  }
 });
