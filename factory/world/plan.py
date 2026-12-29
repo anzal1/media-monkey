@@ -15,11 +15,12 @@ SHOCK = ('horror',)
 MOST = dict(row=5, pile=14, tower=6)
 
 
-def when(text, word, start, end):
+def when(text, word, start, end, words=None):
     """The moment a word is said, from how far into the line it sits. Pauses at punctuation count."""
     if word in (None, '', 'start'): return None
     i = text.lower().find(word.lower())
     if i < 0: return None
+    if words: return words[min(len(words) - 1, len(text[:i].split()) - (i > 0 and not text[i - 1].isspace()))][1]   # measured from the voice
     cost = lambda s: sum({',': 4, ';': 5, ':': 5, '.': 7, '?': 7, '!': 7}.get(c, 1) for c in s)
     return start + (end - start) * cost(text[:i]) / max(1, cost(text.rstrip('.?!')))
 
@@ -122,7 +123,7 @@ def resolve(s, tl):
     cut = [0] + [T[i]['start'] - .16 for i in range(1, len(T))] + [tl['duration']]
     for i, (x, l) in enumerate(zip(s['shots'], T)):
         t0, t1 = cut[i], cut[i + 1]
-        at = lambda w, d=0: t0 if when(l['say'], w, l['start'], l['end']) is None else max(t0 + .05, when(l['say'], w, l['start'], l['end']) + d)
+        at = lambda w, d=0: t0 if when(l['say'], w, l['start'], l['end'], l.get('words')) is None else max(t0 + .05, when(l['say'], w, l['start'], l['end'], l.get('words')) + d)
         pan = lambda w: 0 if x['frame'] != 'both' else (-.4 if w == 'kid' else .4)
         beats = sorted(({**b, 't': at(b.get('on'), -.06)} for b in x.get('beats', [])), key=lambda b: b['t'])
         cards = [{**c, 't': at(c.get('on'), -.12), 'copies': c.get('copies', 1), 'stamp': c.get('stamp') and {**c['stamp'], 't': max(at(c['stamp'].get('on')), at(c.get('on'), -.12) + .40)}} for c in x.get('cards', [])]

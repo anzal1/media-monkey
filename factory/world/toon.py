@@ -353,7 +353,7 @@ ROOMS = {
 }
 
 
-def shop(seed=2, room='shop'):
+def shop(seed=2, room='shop', deep=False):
     """One counter, five rooms: warm light in front, a full wall out of focus behind."""
     q = ROOMS[room]
     r = random.Random(seed)
@@ -362,11 +362,13 @@ def shop(seed=2, room='shop'):
     except Exception: pass
     next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.30, .24, .20, 1)
     wall = plain('wall', q['wall'], .8)
-    box((7, .1, 4), (0, 2.6, 1.2), wall, bevel=0); box((.1, 7, 4), (-2.6, 0, 1.2), wall, bevel=0)
+    box((.1, 7, 4) if not deep else (.1, 9, 4), (-2.6, 0 if not deep else 2, 1.2), wall, bevel=0); had = set(bpy.data.objects)
+    box((7, .1, 4), (0, 2.6, 1.2), wall, bevel=0)
     wd = wood() if room != 'servers' else plain('rail', (.09, .11, .14), .35, coat=.4)
     box((6, .06, 1.1), (0, 2.50, -.75), wood(q['panel'], 'panel'), bevel=.01)
-    box((8, 7, .05), (0, 0, -1.30), wood(q['panel'], 'panel'), bevel=0)   # a floor, or the sky shows under the counter's edge
+    box((8, 12, .05), (0, 2, -1.30), wood(q['panel'], 'panel'), bevel=0)   # a floor, or the sky shows under the counter's edge
     if q['goods'] == 'racks':
+        led = 9 if not deep else 5
         shell, face = plain('rack', (.035, .042, .055), .35, coat=.5), plain('unit', (.070, .085, .110), .30, coat=.4)
         for x in (-1.9, -1.1, -.3, .5, 1.3, 2.1):
             box((.74, .5, 2.6), (x, 2.34, .75), shell, bevel=.02)
@@ -374,8 +376,8 @@ def shop(seed=2, room='shop'):
                 z = -.38 + j * .185
                 box((.64, .03, .145), (x, 2.08, z), face, bevel=.008)
                 for k in range(5):
-                    if r.random() < .8: ball(.016, (x - .24 + k * .060, 2.055, z + .025), r.choice([glow('ledg', (.25, 1, .55), 9), glow('ledb', (.25, .65, 1), 9), glow('ledo', (1, .45, .12), 9)]), seg=10)
-                if r.random() < .5: box((.20, .012, .040), (x + .17, 2.06, z), glow('strip', (.25, .60, 1), 2.2), bevel=0)
+                    if r.random() < .8: ball(.016, (x - .24 + k * .060, 2.055, z + .025), r.choice([glow('ledg', (.25, 1, .55), led), glow('ledb', (.25, .65, 1), led), glow('ledo', (1, .45, .12), led)]), seg=10)
+                if r.random() < .5: box((.20, .012, .040), (x + .17, 2.06, z), glow('strip', (.25, .60, 1), 2.2 if not deep else .8), bevel=0)
     else:
         for z in (-.05, .42, .89, 1.36):
             box((4.6, .30, .045), (.3, 2.36, z), wd, bevel=.008)
@@ -400,7 +402,10 @@ def shop(seed=2, room='shop'):
                     if k < .75: box((.022, .225, hh * 1.005), (x + ww * .12, 2.30, z0 + hh / 2), plain('tie', (.80, .68, .48), .7), bevel=0)
                 else: box((ww, .16, hh), (x, 2.32, z0 + hh / 2), m, bevel=.008)
                 x += ww + (r.uniform(.002, .008) if g == 'books' else r.uniform(.02, .09))
-    for i, (x, y) in enumerate(((-1.1, 1.5), (.35, 1.75), (1.5, 1.4))):
+    if deep:
+        import depth
+        depth.lengthen([o for o in bpy.data.objects if o not in had and o.location.y > 2], room, q)
+    for i, (x, y) in enumerate(((-1.1, 1.5), (.35, 1.75), (1.5, 1.4)) if not deep else ((-.66, 1.10), (.35, 1.75), (.74, 1.25))):
         ball(.085, (x, y, 1.42), glow('lampw', (1, .72, .40), 14), seg=24)
         lathe([(.03, .16), (.05, .12), (.20, .0), (.19, -.01), (.03, .10)], metal('brass', .30), None, (x, y, 1.45), seg=40)
     box((3.4, 1.5, .07), (0, -.79, -.09), wood(q['top'], 'counter'), bevel=.018)
@@ -408,7 +413,7 @@ def shop(seed=2, room='shop'):
     area((2.2, -2.0, 1.4), (0, 0, .4), 2.4, 26, (.72, .86, 1), 'sky')
     area((1.3, 1.5, 1.5), (0, 0, .5), .7, 60, q['rim'], 'rim')
     area((-1.3, 1.4, 1.4), (0, 0, .5), .7, 34, q['rim2'], 'rim2')
-    area((0, 1.2, 2.2), (.2, 2.4, .6), 1.6, 42 if room != 'servers' else 26, (1, .74, .46) if room != 'servers' else (.55, .75, 1), 'shelves')
+    area((0, 1.2 if not deep else 2.0, 2.2), (.2, 2.4 if not deep else 3.6, .6), 1.6, 42 if room != 'servers' else 26, (1, .74, .46) if room != 'servers' else (.55, .75, 1), 'shelves')
 
 
 def shot_oops():

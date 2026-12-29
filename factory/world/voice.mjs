@@ -22,5 +22,7 @@ const lines = story.lines.map((l, i) => {
 const timeline = JSON.stringify({ duration: +t.toFixed(3), lines }, null, 1);
 fs.writeFileSync(path.join(out, 'timeline.json'), timeline);
 fs.writeFileSync(file.replace(/\.json$/, '.timeline.json'), timeline);  // the renderers cut to this
+const py = process.platform === 'darwin' ? ['uv', 'run', '-q', '--no-project', '--with', 'mlx-whisper', 'python'] : ['python3'];
+execFileSync(py[0], [...py.slice(1), path.join(import.meta.dirname, 'words.py'), file.replace(/\.json$/, '.timeline.json'), out], { stdio: 'inherit' });   // when each word is said
 for (const l of lines) console.log(l.id.padEnd(8), l.start, l.end, l.wav);
 console.log('total', t.toFixed(2));

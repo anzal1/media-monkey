@@ -3,6 +3,7 @@
 import json, math, os, random
 from acting import *
 import plan as P
+from depth import Depth
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COLS = {'ink': INK, 'red': REDP, 'green': GREEN, 'orange': ORNG}
@@ -107,7 +108,7 @@ def width(word, _c={}):
 def play(slug):
     story = json.load(open(os.path.join(HERE, 'stories', slug + '.json'))); tl = json.load(open(os.path.join(HERE, 'stories', slug + '.timeline.json')))
     pl = P.resolve(story, tl); S = pl['shots']; rnd = random.Random(slug)
-    shop(rnd.randrange(99), pl['room'])
+    shop(rnd.randrange(99), pl['room'], deep=True)
     ot = pl['other']
     kid = Actor(name='kid')
     other = Actor(name='other', hoodie=OUTFITS.get(ot.get('hoodie'), OUTFITS['red']), hair=(.16, .075, .030), strings=(.85, .72, .48), eye=(.10, .20, .08), glasses=ot.get('wears', 'glasses') == 'glasses',
@@ -151,7 +152,7 @@ def play(slug):
             m['screens'] = [(-1, face_(m['screen'], (1, .30, .16) if m.get('bad') else (.55, 1, .72)))] + [(c['t'], face_(c['screen'], (1, .30, .16) if c.get('bad') else (.55, 1, .72))) for c in m['changes']]
         if s['fly']:
             s['fly']['ob'] = plane(s['fly'].get('text') or 'OK'); s['show'].append(s['fly']['ob'])
-    aim = camera(40, 4.0)
+    aim = camera(40, 4.0); deep = Depth(pl['room'], S, rnd.randrange(99)); turn = [0]
     blinks = {w: [] for w in cast}
     for w in cast:
         q = rnd.uniform(.8, 1.8)
@@ -166,6 +167,7 @@ def play(slug):
         mach = s['machine'] if w == 'kid' else None
         def look_of(b):
             l = b.get('look', 'camera')
+            if l == 'camera': return (turn[0] * 1.3, 0), (0, 0, turn[0] * .55)   # he keeps his eyes on you as you move
             if l == 'other': return toward, (.02, 0, .24 if left else -.24)
             if l == 'card':
                 a = next((c for c in s['cards']), None); own = a and a['by'] == w
@@ -255,7 +257,7 @@ def play(slug):
                 if m: slam(m, t, c['stamp']['t'] + k * .10)
 
     def pose(t):
-        s = next((x for x in reversed(S) if t >= x['t0'] - 1e-6), S[0]); u = t - s['t0']; both = s['frame'] == 'both'
+        s = next((x for x in reversed(S) if t >= x['t0'] - 1e-6), S[0]); u = t - s['t0']; both = s['frame'] == 'both'; turn[0] = deep.angle(s, t)
         for x in S:
             if x is not s:
                 for o in x['show']: o.scale = (0, 0, 0)
@@ -264,10 +266,11 @@ def play(slug):
             else: a.root.location = (-3 if w == 'kid' else 3, 0, 0)
         for h in s['things']:
             for k, (o, (x, y_, z, yaw)) in enumerate(h['obs']):
-                q = t - h['t'] - P.fall(k, h['n']); d = min(1, max(0, q / .16)); b = max(0, 1 - max(0, q - .16) / .22)
+                q = t - h['t'] - P.fall(k, h['n']); d = min(1, max(0, (q + .20) / .36)); b = max(0, 1 - max(0, q - .16) / .22)
                 hop = .022 * abs(math.sin((q - .16) / .11 * math.pi)) * b if q > .16 else 0
-                put(o, (x, y_, z + .26 * (1 - d * d) + hop), (0, 0, yaw), 1.12 * min(1, .4 + q / .10) if q > 0 or h['t'] <= s['t0'] else 0)
-                if h['t'] <= s['t0']: o.location.z = z   # already there when the shot opens
+                sd = 1 if x > .01 or (abs(x) <= .01 and k % 2) else -1; e = 1 - d    # thrown in from your side of the counter, past the lens
+                put(o, (x + sd * .24 * e, y_ - .62 * e, z + (.42 * e + .55 * d * e) + hop), (e * 2.6, e * sd * 1.4, yaw), min(1, .2 + d * 3) if q > -.20 or h['t'] <= s['t0'] else 0)
+                if h['t'] <= s['t0']: put(o, (x, y_, z), (0, 0, yaw))   # already there when the shot opens
         if s['machine']:
             m = s['machine']
             if both: put(m['ob'], (-.20, -.50, -.045), (.12, 0, .35), .85)
@@ -276,15 +279,18 @@ def play(slug):
             for q in m['screens']: q[1].hide_render = q is not live
         if s['fly']:
             fl = s['fly']; tf = fl['t']; q = (t - tf) / (.62 if fl.get('caught') else 1.35); x = max(0, q)
-            a, z = (.03, -.30, .47), ((-.135, -.375, .335) if fl.get('caught') else (-.80, -.22, .92))
+            a, z = (.03, -.30, .47), ((-.135, -.375, .335) if fl.get('caught') else (-.34, -1.95, .74))
             if fl.get('caught'): x = min(1, x)
             p = lerp(a, z, x); g = track(t, 0, (tf - .30, 1, .15))
             put(fl['ob'], (p[0], p[1], p[2] + (.10 if fl.get('caught') else .22) * math.sin(min(1, x) ** .8 * math.pi)), (.5 * math.sin(x * 5) * (x < 1), .30 - .85 * min(1, x) + (.75 * x if fl.get('caught') else 0), .12), (1.15 if fl.get('caught') else .95) * g)
         solo_things = s['things'] and not s['cards'] and not both
         put(lamp, (.30, -.20, .038) if s['machine'] and not both else (-.33, -.52, .038) if both and not s['machine'] and any(c['by'] == 'other' for c in s['cards']) else (.29, -.44, .038) if both and not s['things'] else (.42, .28, .038))
         z = ease(t, s['push'] - .05, s['push'] + .22) if s['push'] else 0
-        if both: aim((0, -2.08 + .035 * u + .16 * z, .64), (.0, 0, .375 - .02 * bool(s['things'])), focus=1.80 - .16 * z)
-        elif s['machine']: aim((-.08, -1.68 + .05 * u + .12 * z, .76), (.01, -.20, .315), focus=1.40 - .12 * z)
-        elif solo_things: aim((0, -1.92 + .04 * u + .20 * z, .60), (0, 0, .335 + .05 * z), focus=1.66 - .20 * z, lens=42)
-        else: aim((0, -1.80 + .04 * u + .20 * z, .57), (0, 0, .385 + .02 * z), focus=1.50 - .20 * z, lens=42)
+        def view(q, z=0):
+            if both: v = (0, -2.08, .64), (.0, 0, .375 - .02 * bool(s['things'])), 1.80, 40
+            elif s['machine']: v = (-.08, -1.86, .80), (.01, -.20, .285), 1.58, 40
+            elif solo_things: v = (0, -1.92, .60), (0, 0, .335), 1.66, 42
+            else: v = (0, -1.80, .57), (0, 0, .385), 1.50, 42
+            return deep.place(s, q, *v, z)
+        deep.dress(s, t, view); pos, at, focus, lens = view(t, z); aim(pos, at, focus=focus, lens=lens)
     return pose
