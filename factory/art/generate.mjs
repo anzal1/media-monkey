@@ -20,13 +20,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { apiKey } from '../llm.mjs';
+import { loadEnv } from '../llm.mjs';
 import { SUBJECTS } from './subjects.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RAW = path.join(ROOT, 'out/art-raw');
 const OUT = path.join(ROOT, 'assets/art');
 const MODEL = process.env.ART_MODEL || 'gemini-3.1-flash-image';
+
+// images still come from Gemini; this is not part of the daily run
+function apiKey() {
+  loadEnv();
+  const k = process.env.GEMINI_API_KEY;
+  if (!k) throw new Error('GEMINI_API_KEY missing: put it in mediamonkey/.env');
+  return k;
+}
 
 // One shared style block, appended to every subject so the set reads as one hand.
 export const STYLE = [
