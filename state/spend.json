@@ -1,0 +1,64 @@
+{
+ "52587684842-1": [
+  {
+   "date": "2026-12-29",
+   "run": "52587684842-1",
+   "label": "script",
+   "model": "claude-haiku-5-5",
+   "input": 394,
+   "output": 18845,
+   "cacheWrite": 4851,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.010068
+  },
+  {
+   "date": "2026-12-29",
+   "run": "52587684842-1",
+   "label": "factCheck",
+   "model": "claude-opus-5-5",
+   "input": 26401,
+   "output": 526,
+   "cacheWrite": 0,
+   "cacheRead": 0,
+   "searches": 2,
+   "usd": 0.136124
+  },
+  {
+   "date": "2026-12-29",
+   "run": "52587684842-1",
+   "label": "scenes",
+   "model": "claude-haiku-5-5",
+   "input": 3775,
+   "output": 2940,
+   "cacheWrite": 0,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.001847
+  },
+  {
+   "date": "2026-12-29",
+   "run": "52587684842-1",
+   "label": "scenes",
+   "model": "claude-haiku-5-5",
+   "input": 3916,
+   "output": 3252,
+   "cacheWrite": 0,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.002018
+  },
+  {
+   "date": "2026-12-29",
+   "run": "52587684842-1",
+   "label": "scenes",
+   "model": "claude-haiku-5-5",
+   "input": 3843,
+   "output": 3510,
+   "cacheWrite": 0,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.002139
+  }
+ ]
+}
