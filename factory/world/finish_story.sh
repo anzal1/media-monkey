@@ -17,7 +17,7 @@ im.save(out)
 PY
 ffmpeg -v error -y -i "$1" -i "$2" -loop 1 -t 2.3 -framerate 24 -i "$TMP/hook.png" -filter_complex "
 [0:v]scale=1080:1920:flags=lanczos,format=gbrp,split[a][b];
-[b]curves=all='0/0 0.62/0 0.86/0.35 1/1',gblur=sigma=22,colorchannelmixer=rr=1:gg=.80:bb=.62[g];
-[a][g]blend=all_mode=screen:all_opacity=.40,unsharp=5:5:.5,vignette=PI/11,eq=contrast=1.07:saturation=1.08:gamma=1.03,noise=alls=2:allf=t,format=yuv420p[p];
-[2:v]fade=out:st=2.0:d=.2:alpha=1[h];[p][h]overlay=eof_action=pass,format=yuv420p[v];
+[b]curves=all='0/0 0.62/0 0.86/0.35 1/1',gblur=sigma=22,colorchannelmixer=rr=1:gg=0.80:bb=0.62[g];
+[a][g]blend=all_mode=screen:all_opacity=0.40,unsharp=5:5:0.5,vignette=PI/11,eq=contrast=1.07:saturation=1.08:gamma=1.03,noise=alls=2:allf=t,format=yuv420p[p];
+[2:v]fade=out:st=2.0:d=0.2:alpha=1[h];[p][h]overlay=eof_action=pass,format=yuv420p[v];
 [1:a]loudnorm=I=-14:TP=-1.5:LRA=11[s]" -map '[v]' -map '[s]' -c:v libx264 -preset slow -crf 18 -maxrate 16M -bufsize 30M -profile:v high -c:a aac -b:a 256k -ar 48000 -movflags +faststart -shortest "$4"
