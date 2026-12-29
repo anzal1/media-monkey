@@ -22,13 +22,15 @@ const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'factory', 'config.jso
 const argv = process.argv.slice(2);
 const at = argv.indexOf('--model');
 const model = at >= 0 ? argv.splice(at, 2)[1] : DEFAULT_MODEL;
+const eat = argv.indexOf('--script-effort');
+const scriptEffort = eat >= 0 ? argv.splice(eat, 2)[1] : null;
 if (!argv.length) throw new Error('usage: write-eval.mjs [--model <id>] "topic" ...');
 
 for (const topic of argv) {
   const calls = [];
   const lines = [];
   const log = (s) => { lines.push(s); console.log(s); };
-  configureLLM({ model, onCall: (r) => calls.push(r) });
+  configureLLM({ model, onCall: (r) => calls.push(r), ...(scriptEffort ? { effort: { script: scriptEffort } } : {}) });
   const t0 = Date.now();
   const out = { model, topic };
   try {
@@ -51,7 +53,7 @@ for (const topic of argv) {
   };
   out.calls = calls;
   out.log = lines;
-  const file = path.join(ROOT, 'out', 'eval', model, slugify(topic), 'result.json');
+  const file = path.join(ROOT, 'out', 'eval', scriptEffort ? `${model}-script-${scriptEffort}` : model, slugify(topic), 'result.json');
   saveJson(file, out);
   console.log(`saved ${file}\n${JSON.stringify(out.totals)}`);
 }
