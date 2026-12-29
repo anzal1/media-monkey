@@ -1,0 +1,6 @@
+{
+  "title": "The backup ran every night and saved nothing",
+  "descriptionFile": "empty-backup.youtube.txt",
+  "tags": ["backups", "databases", "devops", "sre", "reliability", "software engineering"],
+  "coverMs": 1000
+}

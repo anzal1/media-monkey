@@ -1,0 +1,69 @@
+name: Post one film
+
+# Posts one finished film, only when post-request.json says "publish": true.
+# With false it checks everything and posts nothing. A film already posted is skipped.
+on:
+  push:
+    branches: [revive]
+    paths: [factory/world/post-request.json]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Read the request and what is already posted
+        id: r
+        run: |
+          jq -r '"slug=\(.slug)\npublish=\(.publish)"' factory/world/post-request.json | tee -a "$GITHUB_OUTPUT"
+          SLUG=$(jq -r .slug factory/world/post-request.json)
+          echo "SLUG=$SLUG" >> "$GITHUB_ENV"
+          git fetch -q origin reels
+          git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
+          node factory/world/post-state.mjs check "$RUNNER_TEMP/history.json" "$SLUG" | tee -a "$GITHUB_OUTPUT"
+      - name: Are both accounts still connected
+        run: node factory/check-connections.mjs
+      - name: Get the film
+        run: |
+          if git cat-file -e "origin/reels:staging/$SLUG.mp4"; then
+            git show "origin/reels:staging/$SLUG.mp4" > "$RUNNER_TEMP/film.mp4"; ls -l "$RUNNER_TEMP/film.mp4"
+          elif [ "${{ steps.r.outputs.publish }}" = "true" ]; then echo "no film on the reels branch"; exit 1
+          else echo "film not uploaded yet"; touch "$RUNNER_TEMP/film.mp4"; fi
+      - name: Show the exact YouTube post
+        run: node factory/youtube.mjs --file "$RUNNER_TEMP/film.mp4" --meta "factory/world/posts/$SLUG.json" --dry-run
+      - name: Show the exact Instagram post
+        id: ready
+        run: cat "factory/world/posts/$SLUG.txt"; wc -m "factory/world/posts/$SLUG.txt"
+
+      - name: Post to Instagram
+        if: steps.r.outputs.publish == 'true' && steps.r.outputs.ig == 'no'
+        run: |
+          node factory/publish.mjs --video-url "https://raw.githubusercontent.com/${{ github.repository }}/reels/staging/$SLUG.mp4" \
+            --caption-file "factory/world/posts/$SLUG.txt" --thumb-offset "$(jq -r .coverMs "factory/world/posts/$SLUG.json")" --id-file "$RUNNER_TEMP/ig_id"
+      - name: Post to YouTube
+        if: always() && steps.ready.outcome == 'success' && steps.r.outputs.publish == 'true' && steps.r.outputs.yt == 'no'
+        run: node factory/youtube.mjs --file "$RUNNER_TEMP/film.mp4" --meta "factory/world/posts/$SLUG.json" --id-file "$RUNNER_TEMP/yt_id"
+      - name: Remember what was posted
+        if: always() && steps.r.outputs.publish == 'true'
+        run: |
+          export IG=$(cat "$RUNNER_TEMP/ig_id" 2>/dev/null || true) YT=$(cat "$RUNNER_TEMP/yt_id" 2>/dev/null || true)
+          [ -n "$IG$YT" ] || { echo "nothing new was posted"; exit 0; }
+          export NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          factory/push-state.sh "state: $SLUG posted" \
+            'node "$REPO/factory/world/post-state.mjs" record state/history.json "$SLUG" igMediaId="$IG" ytVideoId="$YT" at="$NOW" publishedAt="$NOW"'

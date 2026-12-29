@@ -1,0 +1,11 @@
+The backup ran every night. The day you need it, it's empty.
+
+This happened to GitLab in 2017. An engineer wiped the wrong database server, and when the team went for the nightly backup, there was nothing there. The job had been failing. It did send warning emails, but the mail server rejected them, so nobody knew.
+
+The fix is boring and it works: once a week, restore a backup to a spare server and count the rows.
+
+When did you last restore one of yours?
+
+#devops #databases #sre #backend #softwareengineering
+
+GitLab's own report: https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/
