@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gemini } from '../llm.mjs';
+import { ask, BudgetError } from '../llm.mjs';
 
 const ART_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'art');
 /** The house art library: [{slug, file, tags, kind, aspect}], or [] while it does not exist. */
@@ -756,19 +756,13 @@ async function scenesForBatch(topic, batch, offset, opts, cast = [], bible = nul
     `POSTGRES, TLS, KUBERNETES, CLOUD STORAGE",\n` +
     `  "beats": [ { "beat": <number>, "scenes": [ {"type":"","headline":"","subhead":"","data":{}}, {...} ] } ] }`;
 
-  const raw = await llmCall(opts)({
-    prompt, json: true, temperature: 0.55, timeoutMs: 90000,
-    maxOutputTokens: 8192, thinkingBudget: 0, ...llmOpts(opts),
-  });
+  const raw = await llmCall(opts)({ label: 'scenes', prompt, model: opts.model });
   return parseJson(raw);
 }
 
-// opts carries pipeline fields too; only the model settings reach the API call
-const llmCall = (opts) => (typeof opts.llm === 'function' ? opts.llm : gemini);
-const llmOpts = (opts) => {
-  const { llm, theme, beatDurations, series, category, episode, handle, log, art, recentArt, ...rest } = opts;
-  return rest;
-};
+// free-form per-type data cannot be written as a strict schema, so these replies
+// are read by the tolerant parser above
+const llmCall = (opts) => (typeof opts.llm === 'function' ? opts.llm : ask);
 
 /*
  * ---------- diorama: one world for the whole reel ----------
@@ -841,10 +835,7 @@ async function planWorld(topic, script, opts) {
       `in this story and put its slug in hero "art". Do not pick: ${[...recent].join(', ') || 'none'}.\n` +
       lib.filter((a) => !recent.has(a.slug)).map((a) => `${a.slug} (${a.kind}): ${(a.tags || []).slice(0, 8).join(', ')}`).join('\n') + '\n'
     : '';
-  const raw = await llmCall(opts)({
-    prompt: prompt + artLine, json: true, temperature: 0.5, timeoutMs: 60000,
-    maxOutputTokens: 3072, thinkingBudget: 0, ...llmOpts(opts),
-  });
+  const raw = await llmCall(opts)({ label: 'scenes', prompt: prompt + artLine, model: opts.model });
   return normaliseBible(parseJson(raw), (script.beats || []).length);
 }
 
@@ -1212,6 +1203,7 @@ export async function writeScenes(topic, script, opts = {}) {
   if (world) {
     for (let attempt = 1; attempt <= 2 && !bible; attempt++) {
       try { bible = await planWorld(topic, script, opts); } catch (e) {
+        if (e instanceof BudgetError) throw e;
         log(`  scenes: world plan attempt ${attempt} failed (${e.message.slice(0, 60)})`);
       }
     }
@@ -1233,6 +1225,7 @@ export async function writeScenes(topic, script, opts = {}) {
       try {
         parsed = await scenesForBatch(topic, batch, i, opts, [...cast], bible, prevScene);
       } catch (e) {
+        if (e instanceof BudgetError) throw e;
         log(`  scenes: batch ${i / BATCH + 1} attempt ${attempt} failed (${e.message.slice(0, 60)})`);
       }
     }

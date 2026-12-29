@@ -1,12 +1,12 @@
 // Self-feeding topic supply.
 //
 // Three sources, merged and de-duplicated against everything already rendered:
-//   1. LIVE   Gemini with the google_search tool, asked for what is actually
+//   1. LIVE   Claude with web search, asked for what is actually
 //             moving today inside the lane. This is the recreation of the old
 //             python pipeline's grounded-trends step.
 //   2. HN     Hacker News via the Algolia API, front-page stories filtered to
-//             brain/AI/internet keywords. Also the fallback when google_search
-//             is not enabled for the key.
+//             brain/AI/internet keywords. Also the fallback when the live
+//             search fails.
 //   3. LOCAL  factory/topics.json backlog, the evergreen floor so the factory
 //             never blocks on a network.
 //
@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gemini } from './llm.mjs';
+import { ask, BudgetError } from './llm.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -96,7 +96,7 @@ function balancedArray(s) {
 }
 
 /**
- * Grounded generation cannot use responseMimeType=application/json, so this
+ * A searched answer is not held to a schema (citations get in the way), so this
  * answer arrives as prose-wrapped JSON written by a model having a good day or
  * a bad one. A greedy /\[[\s\S]*\]/ turns one stray bracket or one unescaped
  * quote into zero topics, which is how a whole batch ended up on the HN
@@ -159,8 +159,8 @@ export function pickCategory(opts = {}) {
 }
 
 /**
- * Grounded trend pull. Returns [] and sets `.reason` on the thrown error if the
- * key cannot use the google_search tool, so the caller can fall back quietly.
+ * Searched trend pull. Throws when it gets nothing usable, so the caller can
+ * fall back.
  */
 export async function liveTopics(count = 8, opts = {}) {
   const log = opts.log || (() => {});
@@ -197,13 +197,7 @@ export async function liveTopics(count = 8, opts = {}) {
     '- Prefer the surprising mechanism over the news headline.\n\n' +
     'Return ONLY a JSON array of objects: [{"topic":"...","why":"one line on why it lands now"}]';
 
-  const raw = await gemini({
-    prompt,
-    model: opts.model || CONFIG.model,
-    temperature: 0.9,
-    tools: [{ google_search: {} }],
-    timeoutMs: 90000,
-  });
+  const raw = await ask({ label: 'topics', prompt, search: true, model: opts.model });
   const { list: arr, how } = parseTopicList(raw);
   if (!arr.length) {
     throw new Error(`grounded search returned no parseable topics (${raw.length} chars of prose)`);
@@ -233,12 +227,13 @@ export async function supplyTopics(n = 1, opts = {}) {
     }
   };
 
-  if (opts.useGoogleSearch ?? CONFIG.topics.useGoogleSearch) {
+  if (opts.useWebSearch ?? CONFIG.topics.useWebSearch) {
     try {
       add(await liveTopics(opts.liveCount || CONFIG.topics.liveCount, { log, category, recent: opts.recent }));
-      notes.push('google_search grounding: ok');
+      notes.push('web search: ok');
     } catch (e) {
-      notes.push(`google_search grounding unavailable (${e.message.slice(0, 120)}), fell back to HN`);
+      if (e instanceof BudgetError) throw e;
+      notes.push(`web search unavailable (${e.message.slice(0, 120)}), fell back to HN`);
       log(`  live topics failed: ${e.message}`);
       try {
         add(await hnSignals());

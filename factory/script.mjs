@@ -1,11 +1,11 @@
-// topic -> validated script JSON. Gemini writes it, this file refuses to let a
+// topic -> validated script JSON. Claude writes it, this file refuses to let a
 // malformed or rule-breaking script through. One repair retry, then it throws:
 // a bad script is cheaper to regenerate than to render.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gemini } from './llm.mjs';
+import { ask, BudgetError } from './llm.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PERSONA = fs.readFileSync(path.join(HERE, 'persona.md'), 'utf8');
@@ -400,15 +400,28 @@ export function validate(obj, topic, lang = 'en', opts = {}) {
   };
 }
 
+const str = { type: 'string' };
+const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const scriptSchema = (mix) => obj({
+  slug: str, hook: str, ...(mix ? { hook_hi: str } : {}),
+  beats: { type: 'array', items: obj({ text: str, headline: str, accent: { type: 'array', items: str }, source: str }) },
+  cta: str, caption: str, keyword: str, hashtags: { type: 'array', items: str },
+});
+
+/** The fact check never gave a usable answer. The script does not ship. */
+export class FactCheckError extends Error {
+  constructor(message) { super(message); this.name = 'FactCheckError'; }
+}
+
 /**
  * @param {string} topic
  * @param {object} [opts] { model, log }
  * @returns {Promise<object>} validated script
  */
 /**
- * Grounded fact check of the spoken claims and their sources. Returns a
- * correction message for the writer, or null when the script is clean or the
- * check itself could not run.
+ * Grounded fact check of the spoken claims and their sources. Returns the list
+ * of issues, or null when the script is clean. Throws FactCheckError when the
+ * check could not run.
  */
 const issueText = (issues) => issues.map((x) => `beat ${x.beat}: "${x.claim}" is wrong; true: ${x.fix}`).join('; ');
 
@@ -430,9 +443,10 @@ export async function repairBeats(parsed, issues, { model, log = () => {} } = {}
     'different ways. Change nothing else. Return the full JSON object.\n\n' +
     JSON.stringify(parsed);
   try {
-    const raw = await gemini({ prompt, system: PERSONA, model, json: true, maxOutputTokens: 8192, thinkingBudget: 0, temperature: 0.4 });
+    const raw = await ask({ label: 'repair', prompt, system: PERSONA, model, schema: scriptSchema('hook_hi' in parsed) });
     return JSON.parse(stripFence(raw));
   } catch (e) {
+    if (e instanceof BudgetError) throw e;
     log(`  repair failed: ${e.message}`);
     return null;
   }
@@ -459,41 +473,36 @@ export async function factCheck(script, { log = () => {} } = {}) {
     'ISSUE | <beat number> | <claim or source> | <the wrong claim> | <what is actually true>\n' +
     'If everything holds, reply with the single word CLEAN.';
   let all = null;
+  let why = 'no usable answer';
   for (let tries = 0; tries < 2 && all === null; tries++) {
     try {
-      const raw = await gemini({ prompt, tools: [{ google_search: {} }], temperature: 0.1, maxOutputTokens: 4096, timeoutMs: 90000 });
+      const raw = await ask({ label: 'factCheck', prompt, search: true });
       const rows = raw.split('\n').map((l) => l.trim()).filter((l) => /^ISSUE\s*\|/i.test(l))
         .map((l) => l.split('|').map((x) => x.trim()))
         .filter((c) => c.length >= 5)
         .map(([, beat, kind, claim, ...fix]) => ({ beat, kind: /source/i.test(kind) ? 'source' : 'claim', claim, problem: 'incorrect', fix: fix.join(' | ') }));
       if (rows.length || /\bCLEAN\b/.test(raw)) all = rows;
     } catch (e) {
+      if (e instanceof BudgetError) throw e;
+      why = e.message;
       log(`  fact check try ${tries + 1} failed: ${e.message}`);
     }
   }
-  if (all === null) {
-    log('  fact check skipped: no usable answer');
+  if (all === null) throw new FactCheckError(`fact check could not run, script not shipped: ${why}`);
+  // sources are never shown to the viewer, so a bad one is logged, not fatal;
+  // rejecting on a source title once cost a whole run
+  for (const x of all.filter((i) => i.kind === 'source')) log(`  fact check, source note: beat ${x.beat}: ${x.fix}`);
+  const issues = all.filter((i) => i.kind !== 'source');
+  if (!issues.length) {
+    log('  fact check: clean');
     return null;
   }
-  try {
-    // sources are never shown to the viewer, so a bad one is logged, not fatal;
-    // rejecting on a source title once cost a whole run
-    for (const x of all.filter((i) => i.kind === 'source')) log(`  fact check, source note: beat ${x.beat}: ${x.fix}`);
-    const issues = all.filter((i) => i.kind !== 'source');
-    if (!issues.length) {
-      log('  fact check: clean');
-      return null;
-    }
-    log(`  fact check flagged: ${issueText(issues)}`);
-    return issues;
-  } catch (e) {
-    log(`  fact check skipped: ${e.message}`);
-    return null;
-  }
+  log(`  fact check flagged: ${issueText(issues)}`);
+  return issues;
 }
 
 export async function writeScript(topic, opts = {}) {
-  const model = opts.model || CONFIG.model;
+  const model = opts.model;
   const lang = opts.lang || CONFIG.lang || 'en';
   const log = opts.log || (() => {});
   const wps = Number(CONFIG.wordsPerSecond) || 3.1;
@@ -538,19 +547,13 @@ export async function writeScript(topic, opts = {}) {
         '\nReturn one corrected JSON object that fixes ALL of them at once.';
     let raw;
     try {
-      // The caption alone is 120-200 words now, so the default 4096 budget can
-      // truncate the JSON mid-object; 2.5/3.x also spend that same budget on
-      // thinking tokens, hence thinkingBudget 0 for this structured call.
-      raw = await gemini({
-        prompt, system: PERSONA, model, json: true,
-        maxOutputTokens: 8192, thinkingBudget: 0,
-      });
+      raw = await ask({ label: 'script', prompt, system: PERSONA, model, schema: scriptSchema(lang === 'mix') });
       const parsed = JSON.parse(stripFence(raw));
       // the final attempt ships whatever it gets, within tolerance
       const script = validate(parsed, topic, lang, { lenientLength: attempt === ATTEMPTS, log, length: mode });
       // A test reel said WhatsApp encrypts media with AES-GCM (it is CBC plus
       // HMAC). The format checks cannot catch that, so a grounded second read
-      // does. If the check itself cannot run, the script ships.
+      // does. If the check itself cannot run, the script does not ship.
       let final = script;
       const issues = await factCheck(script, { log });
       if (issues) {
@@ -570,6 +573,8 @@ export async function writeScript(topic, opts = {}) {
       log(`  script ok on attempt ${attempt}: ${final.beats.length} beats, slug ${final.slug}`);
       return final;
     } catch (e) {
+      // neither is the writer's fault, so another attempt cannot help
+      if (e instanceof BudgetError || e instanceof FactCheckError) throw e;
       lastErr = e.message;
       rejections.push(lastErr);
       log(`  script attempt ${attempt} rejected: ${lastErr}`);

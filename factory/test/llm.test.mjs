@@ -1,0 +1,130 @@
+// No network: a fake client stands in for the SDK.
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-test-'));
+process.env.MEDIAMONKEY_HISTORY = path.join(dir, 'history.json');
+delete process.env.MEDIAMONKEY_LLM;
+delete process.env.GITHUB_ACTIONS;
+
+const { ask, configureLLM, costOf, BudgetError } = await import('../llm.mjs');
+const { loadLedger, branchLedger, mergeLedger } = await import('../state.mjs');
+const { writeScript, factCheck, FactCheckError } = await import('../script.mjs');
+const { supplyTopics } = await import('../topics.mjs');
+const { writeScenes } = await import('../explainer/scenes.mjs');
+
+const usage = { input_tokens: 1000, output_tokens: 500 };
+const reply = (text, extra = {}) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage, ...extra });
+/** answer(body) returns a response or throws; every request is kept. */
+function fake(answer) {
+  const sent = [];
+  return { sent, messages: { stream: (body) => ({ finalMessage: async () => { sent.push(body); return answer(body); } }) } };
+}
+let n = 0;
+const open = { perRunUsd: 100, dailyUsd: 100, monthlyUsd: 100 };
+const broke = { perRunUsd: 0.0001, dailyUsd: 100, monthlyUsd: 100 };
+function use(client, budget = open) {
+  configureLLM();
+  configureLLM({ client, budget, ledger: path.join(dir, `ledger-${++n}.json`), runId: 'r1', sleep: async () => {} });
+  return client;
+}
+beforeEach(() => configureLLM());
+
+test('cost counts tokens, cache, searches and the long haiku rate', () => {
+  const u = { input_tokens: 1e6, output_tokens: 1e6, cache_creation_input_tokens: 1e6,
+    cache_read_input_tokens: 1e6, server_tool_use: { web_search_requests: 3 } };
+  assert.equal(+costOf('claude-sonnet-5-6', u).toFixed(4), 14.63);
+  assert.equal(+costOf('claude-opus-5-6', u).toFixed(4), 29.23);
+  assert.equal(+costOf('claude-haiku-5-5', { input_tokens: 100_000, output_tokens: 1000 }).toFixed(6), 0.0105);
+  assert.equal(+costOf('claude-haiku-5-5', { input_tokens: 200_000, output_tokens: 1000 }).toFixed(6), 0.1025);
+  assert.throws(() => costOf('claude-mystery', u), BudgetError);
+});
+
+test('the cap blocks a call before it is sent, per run, day and month', async () => {
+  for (const key of ['perRunUsd', 'dailyUsd', 'monthlyUsd']) {
+    const c = use(fake(() => reply('hi')), { ...open, [key]: 0.0001 });
+    await assert.rejects(ask({ label: 'scenes', prompt: 'x' }), BudgetError);
+    assert.equal(c.sent.length, 0);
+  }
+  const c = use(fake(() => reply('hi')));
+  await assert.rejects(ask({ label: 'scenes', prompt: 'x', model: 'claude-mystery' }), BudgetError);
+  assert.equal(c.sent.length, 0);
+});
+
+test('calls are booked, retries included, and a dropped request books the ceiling', async () => {
+  let calls = 0;
+  use(fake(() => {
+    if (++calls === 1) throw Object.assign(new Error('busy'), { status: 529 });
+    if (calls === 3) throw new Error('socket hang up');
+    return reply('hi');
+  }));
+  const rows = [];
+  configureLLM({ onCall: (r) => rows.push(r) });
+  assert.equal(await ask({ label: 'scenes', prompt: 'x' }), 'hi');
+  await assert.rejects(ask({ label: 'scenes', prompt: 'x' }), /connection/);
+  assert.equal(rows.length, 2);
+  assert.ok(rows[1].usd > rows[0].usd);
+});
+
+test('a paused turn is resumed and each request is billed', async () => {
+  const c = use(fake(() => (c.sent.length === 1
+    ? reply('a', { stop_reason: 'pause_turn' }) : reply('b'))));
+  const rows = [];
+  configureLLM({ onCall: (r) => rows.push(r) });
+  assert.equal(await ask({ label: 'factCheck', prompt: 'x', search: true }), 'ab');
+  assert.equal(rows.length, 2);
+  assert.equal(c.sent[1].messages.length, 2);
+});
+
+test('BudgetError escapes script retries, the fact check, the topic fallback and scene planning', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('the fallback ran'); });
+  const c = use(fake(() => reply('CLEAN')), broke);
+  const script = { hook: 'h', beats: [{ text: 't', source: 's', headline: 'h' }] };
+  await assert.rejects(writeScript('topic', {}), BudgetError);
+  await assert.rejects(factCheck(script), BudgetError);
+  await assert.rejects(supplyTopics(1, { category: null }), BudgetError);
+  await assert.rejects(writeScenes('topic', script, {}), BudgetError);
+  await assert.rejects(writeScenes('topic', script, { theme: 'diorama' }), BudgetError);
+  assert.equal(c.sent.length, 0);
+  assert.equal(globalThis.fetch.mock.callCount(), 0);
+});
+
+test('no usable fact check means no script, after two tries and without rewriting', async () => {
+  const words = 'cache '.repeat(30).trim();
+  const beats = Array.from({ length: 10 }, (_, i) => ({ text: `b${i} ${words}`, headline: `Step ${i}.`, accent: [], source: 'docs' }));
+  const good = { hook: 'Your key just expired.', beats, cta: 'save this', caption: 'c', keyword: 'key', hashtags: [] };
+  const c = use(fake((body) => (body.tools ? reply('', { stop_reason: 'refusal', content: [] }) : reply(JSON.stringify(good)))));
+  await assert.rejects(writeScript('t', {}), FactCheckError);
+  assert.equal(c.sent.filter((b) => b.tools).length, 2);
+});
+
+test('a missing ledger is empty, an unreadable one or branch stops the run', async () => {
+  assert.deepEqual(loadLedger(path.join(dir, 'none.json')), {});
+  const bad = path.join(dir, 'bad.json');
+  fs.writeFileSync(bad, '[1');
+  assert.throws(() => loadLedger(bad));
+  const c = use(fake(() => reply('hi')));
+  configureLLM({ ledger: bad });
+  await assert.rejects(ask({ label: 'scenes', prompt: 'x' }), BudgetError);
+  assert.equal(c.sent.length, 0);
+
+  const repo = path.join(dir, 'repo');
+  const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'pipe' });
+  fs.mkdirSync(repo);
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'x');
+  assert.deepEqual(branchLedger({ ref: 'HEAD', cwd: repo }), {});
+  assert.throws(() => branchLedger({ ref: 'origin/reels', cwd: repo }));
+});
+
+test('two runs merge instead of overwriting', () => {
+  const row = (usd) => [{ date: '2026-01-01', usd }];
+  const afterA = mergeLedger({ old: row(1) }, { old: row(1), a: row(2) }, 'a');
+  const afterB = mergeLedger(afterA, { old: row(1), b: row(3) }, 'b');
+  assert.deepEqual(Object.keys(afterB).sort(), ['a', 'b', 'old']);
+  assert.deepEqual(mergeLedger(afterB, {}, 'c'), afterB);
+});

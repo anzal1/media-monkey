@@ -28,6 +28,7 @@ import { supplyTopics, appendHistory, nextTopic, readHistory } from './topics.mj
 import { writeScenes, loadArt } from './explainer/scenes.mjs';
 import { renderExplainer } from './explainer/render.mjs';
 import { probeSummary, firstFrameInk } from './ffmpeg.mjs';
+import { BudgetError } from './llm.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -214,6 +215,8 @@ async function main() {
     try {
       done.push(await makeOne(entries[i], args, i, entries.length));
     } catch (e) {
+      // over budget ends the whole run non-zero, so nothing gets published
+      if (e instanceof BudgetError) throw e;
       failed.push({ topic: entries[i].topic, error: e.message });
       log(`  FAILED: ${e.message}`);
     }
