@@ -194,7 +194,8 @@ function headlineOf(b, text, i) {
   const DANGLING = new Set(['a', 'an', 'the', 'to', 'of', 'on', 'in', 'at', 'for', 'with', 'by', 'from', 'and', 'or', 'but', 'your', 'its', 'their', 'is', 'are', 'that']);
   const ws = wordsOf(clause).slice(0, 5);
   while (ws.length > 2 && DANGLING.has(ws[ws.length - 1].toLowerCase())) ws.pop();
-  const short = ws.join(' ');
+  // the clause can bring its own punctuation; one full stop, not two
+  const short = ws.join(' ').replace(/[.!?,;:]+$/, '');
   return short ? `${short.charAt(0).toUpperCase()}${short.slice(1)}.` : `Step ${i + 1}.`;
 }
 
