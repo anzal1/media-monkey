@@ -11,7 +11,7 @@ process.env.MEDIAMONKEY_HISTORY = path.join(dir, 'history.json');
 delete process.env.MEDIAMONKEY_LLM;
 delete process.env.GITHUB_ACTIONS;
 
-const { ask, configureLLM, costOf, BudgetError } = await import('../llm.mjs');
+const { ask, configureLLM, costOf, BudgetError, freshIdentity } = await import('../llm.mjs');
 const { loadLedger, branchLedger, mergeLedger } = await import('../state.mjs');
 const { writeScript, factCheck, validate, FactCheckError } = await import('../script.mjs');
 const { supplyTopics } = await import('../topics.mjs');
@@ -176,4 +176,19 @@ test('a fact check that never searched does not count as clean', async () => {
   const c = use(fake(() => reply('CLEAN')));
   await assert.rejects(factCheck({ hook: 'h', beats: [{ text: 't', source: 's' }] }), FactCheckError);
   assert.equal(c.sent.length, 2);
+});
+
+test('on GitHub it signs in with the run\'s own identity; a key, or a laptop, skips that', async () => {
+  const file = path.join(dir, 'identity');
+  const env = { ANTHROPIC_FEDERATION_RULE_ID: 'r', ANTHROPIC_ORGANIZATION_ID: 'o', ANTHROPIC_IDENTITY_TOKEN_FILE: file,
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'https://gh.test/t?v=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'req' };
+  const asked = [];
+  const get = async (url, opts) => { asked.push([url, opts.headers.Authorization]); return { ok: true, status: 200, json: async () => ({ value: 'jwt' }) }; };
+  assert.equal(await freshIdentity(env, get), true);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'jwt');
+  assert.deepEqual(asked, [['https://gh.test/t?v=1&audience=https://api.anthropic.com', 'Bearer req']]);
+  assert.equal(await freshIdentity({ ...env, ANTHROPIC_API_KEY: 'k' }, get), false);
+  assert.equal(await freshIdentity({}, get), false);
+  assert.equal(asked.length, 1);
+  await assert.rejects(freshIdentity(env, async () => ({ ok: false, status: 403 })), /id-token: write/);
 });

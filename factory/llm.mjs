@@ -1,6 +1,8 @@
 // The one place the factory talks to Claude. Every caller goes through ask(),
 // so the spending cap and the spend ledger cannot be walked around.
-// The key is ANTHROPIC_API_KEY (environment or .env), never a flag, never printed.
+// On GitHub it signs in without a key: the run proves who it is with its own
+// short-lived GitHub token (workload identity). On a laptop it uses
+// ANTHROPIC_API_KEY from the environment or .env, never a flag, never printed.
 //
 // MEDIAMONKEY_LLM=cli answers through the local `claude -p` instead (no key,
 // used by factory/eval/). No cap and no ledger file there: it spends the
@@ -122,14 +124,34 @@ function record(file, entry) {
   catch (e) { throw new BudgetError(`cannot write the spend ledger: ${e.message}`); }
 }
 
+/** True when this run can sign in with its own GitHub identity. */
+export function keyless(env = process.env) {
+  return Boolean(env.ANTHROPIC_FEDERATION_RULE_ID && env.ANTHROPIC_ORGANIZATION_ID
+    && env.ANTHROPIC_IDENTITY_TOKEN_FILE && env.ACTIONS_ID_TOKEN_REQUEST_URL);
+}
+
+/** GitHub's token lasts about five minutes, so write a new one before each request. */
+export async function freshIdentity(env = process.env, get = fetch) {
+  if (env.ANTHROPIC_API_KEY || !keyless(env)) return false;
+  const res = await get(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://api.anthropic.com`,
+    { headers: { Authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+  const token = res.ok && (await res.json()).value;
+  if (!token) throw new Error(`GitHub gave no identity token (${res.status}): the job needs "id-token: write"`);
+  fs.writeFileSync(env.ANTHROPIC_IDENTITY_TOKEN_FILE, token, { mode: 0o600 });
+  return true;
+}
+
 let realClient = null;
 function client() {
   if (settings.client) return settings.client;
   if (!realClient) {
     loadEnv();
-    if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY missing: put it in mediamonkey/.env');
+    const key = process.env.ANTHROPIC_API_KEY;
+    // an unset GitHub secret arrives as "", which must not count as a key
+    if (!key) delete process.env.ANTHROPIC_API_KEY;
+    if (!key && !keyless()) throw new Error('No Claude sign-in: set ANTHROPIC_API_KEY in mediamonkey/.env, or the ANTHROPIC_* identity variables on GitHub');
     // no SDK retries: a retry must pass the budget check like any other call
-    realClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 300_000 });
+    realClient = new Anthropic({ ...(key ? { apiKey: key } : {}), maxRetries: 0, timeout: 300_000 });
   }
   return realClient;
 }
@@ -141,6 +163,7 @@ const RETRIABLE = new Set([429, 500, 502, 503, 529]);
 async function send(body, label, maxSearches) {
   const file = ledgerFile(settings.ledger);
   const api = client();
+  if (api === realClient) await freshIdentity();
   for (let tries = 1; ; tries++) {
     const estimate = worstCase(body.model, body, maxSearches);
     checkBudget(file, estimate, label);

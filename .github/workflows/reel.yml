@@ -30,6 +30,9 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write   # lets this job, and only this job, sign in to Claude
     # live renders are serialised so two runs never pick the same series
     # episode; dry runs record nothing, so each gets its own group and runs now.
     # The long wait for the slot happens in the publish job, outside this group.
@@ -89,7 +92,13 @@ jobs:
 
       - name: Render reel
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # signs in to Claude as this workflow, no key stored: these four are
+          # plain ids (repository variables), useless without GitHub's own token
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/github-identity
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}   # read-only here: ranks categories by real views
           MEDIAMONKEY_FFPROBE: /usr/bin/ffprobe
         run: |

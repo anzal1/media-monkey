@@ -4,7 +4,8 @@
 import sys, os, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
-import kit, rooms
+import kit, rooms, toon
+SHOTS = {**rooms.SHOTS, **toon.SHOTS}
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 ap = argparse.ArgumentParser()
@@ -18,7 +19,7 @@ ap.add_argument('--out', required=True)
 a = ap.parse_args(argv)
 
 sc = kit.reset()
-pose = rooms.SHOTS[a.shot]()
+pose = SHOTS[a.shot]()
 r, cy = sc.render, None
 r.engine = 'CYCLES'; cy = sc.cycles
 if a.gpu:
