@@ -42,7 +42,9 @@ export class BudgetError extends Error {
 const PRICES = {
   'claude-haiku-5-5': { in: 0.10, out: 0.50, read: 0.01, long: { over: 100_000, in: 0.50, out: 2.50, read: 0.05 } },
   'claude-sonnet-5-6': { in: 2, out: 10, read: 0.10 },
+  'claude-sonnet-5-5': { in: 2, out: 10, read: 0.10 },
   'claude-opus-5-6': { in: 4, out: 20, read: 0.20 },
+  'claude-opus-5-5': { in: 4, out: 20, read: 0.20 },
 };
 const SEARCH_USD = 10 / 1000;
 
@@ -197,6 +199,7 @@ async function askApi({ label, prompt, system, schema, search, maxTokens, effort
     }
     const out = textOf(text);
     if (!out) throw new Error(`claude returned no text on "${label}"`);
+    if (search?.required && !used) throw new Error(`claude answered "${label}" without searching`);
     return out;
   }
   throw new Error(`claude kept pausing on "${label}"`);
@@ -253,6 +256,9 @@ async function askCli({ label, prompt, system, schema, search, effort, model }) 
   if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') {
     throw new Error(`claude stopped early (${res.stop_reason}) on "${label}"`);
   }
+  if (search?.required && !Object.values(res.modelUsage || {}).some((u) => u.webSearchRequests)) {
+    throw new Error(`claude answered "${label}" without searching`);
+  }
   const out = res.structured_output ? JSON.stringify(res.structured_output) : String(res.result || '').trim();
   if (!out) throw new Error(`claude returned no text on "${label}"`);
   return out;
@@ -265,7 +271,7 @@ async function askCli({ label, prompt, system, schema, search, effort, model }) 
  * @param {string} o.prompt     user turn
  * @param {string} [o.system]   system prompt, cached
  * @param {object} [o.schema]   JSON schema the reply must match
- * @param {object|boolean} [o.search]  web search, { maxUses }
+ * @param {object|boolean} [o.search]  web search, { maxUses, required }; required fails an answer that never searched
  * @returns {Promise<string>} the model's text
  */
 export async function ask(o) {
@@ -275,7 +281,7 @@ export async function ask(o) {
     model: settings.model || o.model || job.model || DEFAULT_MODEL,
     effort: settings.effort?.[o.label] || o.effort || job.effort || 'medium',
     maxTokens: o.maxTokens || job.maxTokens || 8000,
-    search: o.search ? { maxUses: o.search.maxUses || job.maxSearches || 3 } : null,
+    search: o.search ? { maxUses: o.search.maxUses || job.maxSearches || 3, required: Boolean(o.search.required) } : null,
   };
   return process.env.MEDIAMONKEY_LLM === 'cli' ? askCli(call) : askApi(call);
 }

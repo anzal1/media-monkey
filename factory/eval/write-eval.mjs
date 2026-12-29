@@ -4,6 +4,7 @@
 //
 //   node factory/eval/write-eval.mjs --model claude-haiku-5-5 "topic" ["topic" ...]
 //
+// Without --model every job uses its model from config.json.
 // Saves out/eval/<model>/<slug>/result.json. Costs are API list prices.
 
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.env.MEDIAMONKEY_LLM ||= 'cli';
-const { configureLLM, DEFAULT_MODEL } = await import('../llm.mjs');
+const { configureLLM } = await import('../llm.mjs');
 const { writeScript, slugify } = await import('../script.mjs');
 const { writeScenes, loadArt } = await import('../explainer/scenes.mjs');
 const { saveJson } = await import('../state.mjs');
@@ -21,7 +22,7 @@ const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'factory', 'config.jso
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf('--model');
-const model = at >= 0 ? argv.splice(at, 2)[1] : DEFAULT_MODEL;
+const model = at >= 0 ? argv.splice(at, 2)[1] : 'config'; // 'config': each job on its own configured model
 const eat = argv.indexOf('--script-effort');
 const scriptEffort = eat >= 0 ? argv.splice(eat, 2)[1] : null;
 if (!argv.length) throw new Error('usage: write-eval.mjs [--model <id>] "topic" ...');
@@ -30,7 +31,7 @@ for (const topic of argv) {
   const calls = [];
   const lines = [];
   const log = (s) => { lines.push(s); console.log(s); };
-  configureLLM({ model, onCall: (r) => calls.push(r), ...(scriptEffort ? { effort: { script: scriptEffort } } : {}) });
+  configureLLM({ ...(model === 'config' ? {} : { model }), onCall: (r) => calls.push(r), ...(scriptEffort ? { effort: { script: scriptEffort } } : {}) });
   const t0 = Date.now();
   const out = { model, topic };
   try {

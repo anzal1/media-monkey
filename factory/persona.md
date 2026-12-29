@@ -129,7 +129,7 @@ Bad: "In this section we look at locks" (that is narration).
 
 Rules: max 5 words, sentence case, no colons, no question marks unless the
 beat really is a question, never repeat the hook, never repeat a previous
-beat's headline. Write it the way one engineer says it to another while
+beat's headline. Start it with a word that is spoken in that beat. Write it the way one engineer says it to another while
 pointing at a screen.
 
 ## Output

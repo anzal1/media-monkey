@@ -164,3 +164,16 @@ test('a normal run at measured sizes stays inside the configured caps', async ()
     assert.equal(c.sent.length, jobs.length);
   }
 });
+
+test('a replaced headline is a whole short sentence, not a cut one', () => {
+  const tail = 'It goes in with the pending order before the first charge call, and every later retry of that same payment sends exactly the same value again to the server.';
+  const beats = Array.from({ length: 10 }, (_, i) => ({ text: `Mint the key when the action starts, ${i} times over. Then save it. ${tail}`, headline: 'Zookeeper mints it.', accent: [], source: 'docs' }));
+  const s = validate({ hook: 'A customer pays twice.', beats, cta: 'save this', caption: 'c' }, 't', 'en', { lenientLength: true });
+  assert.equal(s.beats[0].headline, 'Then save it.');
+});
+
+test('a fact check that never searched does not count as clean', async () => {
+  const c = use(fake(() => reply('CLEAN')));
+  await assert.rejects(factCheck({ hook: 'h', beats: [{ text: 't', source: 's' }] }), FactCheckError);
+  assert.equal(c.sent.length, 2);
+});

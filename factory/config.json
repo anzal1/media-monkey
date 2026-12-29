@@ -88,36 +88,36 @@
   "wordsPerSecond": 2.62,
   "llm": {
     "topics": {
-      "model": "claude-sonnet-5-6",
+      "model": "claude-haiku-5-5",
       "effort": "low",
       "maxTokens": 8000,
       "maxSearches": 3
     },
     "script": {
-      "model": "claude-sonnet-5-6",
-      "effort": "low",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
       "maxTokens": 40000
     },
     "repair": {
-      "model": "claude-sonnet-5-6",
+      "model": "claude-haiku-5-5",
       "effort": "low",
       "maxTokens": 24000
     },
     "factCheck": {
-      "model": "claude-sonnet-5-6",
+      "model": "claude-opus-5-5",
       "effort": "medium",
       "maxTokens": 12000,
       "maxSearches": 3
     },
     "scenes": {
-      "model": "claude-sonnet-5-6",
+      "model": "claude-haiku-5-5",
       "effort": "low",
       "maxTokens": 10000
     }
   },
   "budget": {
-    "perRunUsd": 0.75,
-    "dailyUsd": 1.0,
+    "perRunUsd": 1.0,
+    "dailyUsd": 1.5,
     "monthlyUsd": 15.0
   }
 }

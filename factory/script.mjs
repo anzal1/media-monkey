@@ -188,6 +188,9 @@ function headlineOf(b, text, i) {
   if (raw && !invented && words.length <= 6 && !/^(understanding|how to|what is|in this|section)\b/i.test(raw)) {
     return raw;
   }
+  // a short sentence of the beat's own is whole; a cut one ("Mint the key when.") is not
+  const whole = text.split(/(?<=[.!?])\s+/).find((x) => { const n = wordsOf(x).length; return n >= 2 && n <= 6; });
+  if (whole) return `${whole.replace(/[.!?,;:]+$/, '')}.`;
   // first clause of the beat, trimmed to 5 words, with a full stop
   const clause = text.split(/(?<=[.!?])\s|,\s/)[0] || text;
   // never end a headline on a word that leans into a missing next word
@@ -439,7 +442,8 @@ export async function repairBeats(parsed, issues, { model, log = () => {} } = {}
     '\n\nRewrite ONLY those beats so every statement is true. Use the correction where it is solid; where ' +
     'a detail cannot be stated with certainty, say what happens in plain general terms instead of naming ' +
     'a number, a mode or a UI detail. Keep each rewritten beat within three words of its original length, ' +
-    'keep its headline, accent and source fields consistent with the new text. Then make the hook, the ' +
+    'then read its headline: if it still states the wrong number or claim, rewrite the headline too. Keep its ' +
+    'accent and source fields consistent with the new text. Then make the hook, the ' +
     'caption and every other beat agree with the corrected facts: the same number must never appear two ' +
     'different ways. Change nothing else. Return the full JSON object.\n\n' +
     JSON.stringify(parsed);
@@ -459,7 +463,8 @@ export async function factCheck(script, { log = () => {} } = {}) {
   // after the beats had been corrected to 16,777,216)
   const lines = [`0. ${script.hook}  [the hook]`, ...script.beats.map((b, i) => `${i + 1}. ${b.text}  [source: ${b.source}]`)].join('\n');
   const prompt =
-    'You are a careful technical fact checker. Use web search. Below are the spoken beats of a short ' +
+    'You are a careful technical fact checker. Search the web before you answer, starting with the number or ' +
+    'default most likely to be wrong or out of date. Below are the spoken beats of a short ' +
     'explainer video, each with the source it claims. Flag only (a) claims a reliable source shows are ' +
     'FALSE (wrong algorithm or mode, wrong protocol, wrong number) and (b) specific numbers or product ' +
     'details stated as fact that no source supports. If you are not sure something is wrong, do not ' +
@@ -477,7 +482,7 @@ export async function factCheck(script, { log = () => {} } = {}) {
   let why = 'no usable answer';
   for (let tries = 0; tries < 2 && all === null; tries++) {
     try {
-      const raw = await ask({ label: 'factCheck', prompt, search: true });
+      const raw = await ask({ label: 'factCheck', prompt, search: { required: true } });
       const rows = raw.split('\n').map((l) => l.trim()).filter((l) => /^ISSUE\s*\|/i.test(l))
         .map((l) => l.split('|').map((x) => x.trim()))
         .filter((c) => c.length >= 5)
