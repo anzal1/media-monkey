@@ -13,3 +13,5 @@ legacy/__pycache__/
 
 # CI review renders: kept locally, too big for the repo
 insights/visuals/ci/*.mp4
+
+__pycache__/
