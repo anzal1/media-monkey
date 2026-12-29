@@ -29,7 +29,7 @@ if a.gpu:
 r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, a.scale
 cy.samples, cy.use_adaptive_sampling, cy.adaptive_threshold = a.samples, True, .02
 cy.use_denoising, cy.denoiser = True, 'OPENIMAGEDENOISE'
-cy.denoising_prefilter, cy.denoising_input_passes = 'ACCURATE', 'RGB_ALBEDO_NORMAL'
+cy.denoising_prefilter, cy.denoising_input_passes = 'ACCURATE', 'RGB_ALBEDO'
 cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces, cy.volume_bounces = 8, 3, 3, 6, 0
 cy.caustics_reflective = cy.caustics_refractive = False
 cy.sample_clamp_indirect, cy.sample_clamp_direct = 4, 0

@@ -299,9 +299,9 @@ def shot_open(fuzzy=True):
         pose_monkey(q, t, walk=.3 + t * 1.9)
         set_glow(one, 2.2 * strike(t, 2.35)); set_glow(two, 2.2 * strike(t, 3.25))
         o = ease(t, .15, 3.1); a = mix(f0 - .16, f1, o)
-        r = mix(1.22, 5.35, ease(t, .9, 3.7))
+        r = mix(1.32, 5.35, ease(t, .9, 3.7))
         pos = c + Vector((math.cos(a) * r, math.sin(a) * r, mix(.90, 1.05, o)))
-        near = lamp.lerp(Vector((.27, 2.66, 1.0)), mix(.42, 1, ease(t, .3, 1.7))); near.z = mix(.95, 1.08, ease(t, .2, 1.6))
+        near = lamp.lerp(Vector((.27, 2.66, 1.0)), mix(.70, 1, ease(t, .3, 1.7))); near.z = mix(.95, 1.08, ease(t, .2, 1.6))
         d = (near - pos).normalized().lerp((vista - pos).normalized(), ease(t, 1.7, 3.7)).normalized()
         back.data.energy = 30000 * mix(1, .16, ease(t, 5.2, 7.4))   # the eye adjusts as we go in
         set_glow(first, 2.4 * strike(t, 7.2)); set_glow(second, 2.4 * strike(t, 7.9))
