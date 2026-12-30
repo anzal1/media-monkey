@@ -15,7 +15,7 @@ const sheet = path.join(dir, 'sheet.jpg');
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(dir, '%02d.png'), '-vf', `tile=4x${Math.ceil(ends.length / 4)}`, '-frames:v', '1', '-q:v', '5', sheet]);
 const flat = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const schema = flat({ problems: { type: 'array', items: flat({ shot: { type: 'integer' }, what: { type: 'string' }, broken: { type: 'boolean' } }) } });
-const shots = story.shots.map((x, i) => `${i + 1}. frame ${x.frame}, line "${x.say}", cards ${JSON.stringify((x.cards || []).map((c) => [...c.lines.map((l) => l.text), c.stamp?.text].filter(Boolean)))}, things ${JSON.stringify((x.things || []).map((t) => `${t.n || 1} ${t.kind}`))}`).join('\n');
+const shots = story.shots.map((x, i) => `${i + 1}. frame ${x.frame}, line "${x.say}", cards ${JSON.stringify((x.cards || []).map((c) => [...c.lines.map((l) => l.text), c.stamp?.text].filter(Boolean)))}, things ${JSON.stringify((x.things || []).map((t) => `${t.n || 1} ${t.kind}`))}${x.machine ? `, a payment machine showing "${[x.machine.screen, ...(x.machine.changes || []).map((c) => c.screen)].join('" then "')}"` : ''}`).join('\n');
 const { problems } = JSON.parse(await ask({ label: 'look', schema, prompt: [
   { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(sheet).toString('base64') } },
   { type: 'text', text: 'These are stills from a finished animated short, one from the end of each shot, left to right then down. Two toy monkeys ' +

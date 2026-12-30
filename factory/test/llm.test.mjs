@@ -11,7 +11,7 @@ process.env.MEDIAMONKEY_HISTORY = path.join(dir, 'history.json');
 delete process.env.MEDIAMONKEY_LLM;
 delete process.env.GITHUB_ACTIONS;
 
-const { ask, configureLLM, costOf, BudgetError, freshIdentity } = await import('../llm.mjs');
+const { ask, configureLLM, costOf, worstCase, BudgetError, freshIdentity } = await import('../llm.mjs');
 const { loadLedger, branchLedger, mergeLedger } = await import('../state.mjs');
 const { writeScript, factCheck, validate, FactCheckError } = await import('../script.mjs');
 const { supplyTopics } = await import('../topics.mjs');

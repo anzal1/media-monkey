@@ -1,13 +1,7 @@
 name: 🐵 Daily Reel
 
 on:
-  schedule:
-    # GitHub starts scheduled runs three to five hours late, so the cron fires
-    # 5h30 BEFORE its slot. The render happens whenever GitHub gets to it; the
-    # post itself waits for the slot (factory/slot.mjs). One a day, at midday:
-    # midday and morning posts beat evening and night ones (12 of 45 over 1,000
-    # views against 1 of 31).
-    - cron: "0 2 * * *"    # 13:00 IST  lunch
+  # no timer: film.yml and post.yml are the daily reel now, this one only runs by hand
   workflow_dispatch:
     inputs:
       topic:
