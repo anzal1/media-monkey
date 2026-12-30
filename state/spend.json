@@ -180,5 +180,19 @@
    "searches": 0,
    "usd": 0.022012
   }
+ ],
+ "52796218858-1": [
+  {
+   "date": "2026-12-30",
+   "run": "52796218858-1",
+   "label": "story",
+   "model": "claude-opus-5-5",
+   "input": 66,
+   "output": 5288,
+   "cacheWrite": 5849,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.135269
+  }
  ]
 }
