@@ -1,0 +1,9 @@
+Two people bought the last concert seat in the same second. Both got a ticket.
+
+Both requests checked the seat, both saw it was free, and both wrote "sold". Each one was right when it looked. The bug is the gap between checking and writing.
+
+The fix is to lock the row when you read it. In Postgres that is SELECT ... FOR UPDATE: the second buyer waits, then sees the seat is gone.
+
+Where does your code check first and write later?
+
+#concurrency #databases #postgres #locking #sql

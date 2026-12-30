@@ -1,0 +1,8 @@
+[
+  {
+    "slug": "last-seat",
+    "topic": "two people buy the last concert seat in the same second (race condition and row locks)",
+    "hook": "ONE SEAT. TWO TICKETS.",
+    "added": "2026-12-30"
+  }
+]

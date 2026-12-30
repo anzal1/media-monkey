@@ -1,0 +1,15 @@
+{
+  "slug": "last-seat",
+  "topic": "two people buy the last concert seat in the same second (race condition and row locks)",
+  "hook": "ONE SEAT. TWO TICKETS.",
+  "title": "Two fans, one seat, the same second",
+  "descriptionFile": "last-seat.youtube.txt",
+  "tags": [
+    "concurrency",
+    "databases",
+    "postgres",
+    "locking",
+    "sql"
+  ],
+  "coverMs": 1000
+}
