@@ -1,0 +1,15 @@
+{
+  "slug": "load-shedding",
+  "topic": "the queue is long but the shop says yes to everyone (backpressure, load shedding)",
+  "hook": "ONE LATTE. 40 MINUTES.",
+  "title": "The cafe that said yes to everyone",
+  "descriptionFile": "load-shedding.youtube.txt",
+  "tags": [
+    "queues",
+    "overload",
+    "latency",
+    "reliability",
+    "backend"
+  ],
+  "coverMs": 1000
+}

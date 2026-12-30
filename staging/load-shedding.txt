@@ -1,0 +1,9 @@
+You ordered one latte and waited forty minutes, because the shop said yes to everyone.
+
+A queue with no limit never refuses work, so every request waits behind every other one. Worse, many callers give up and leave, and the server still finishes their work for nobody.
+
+Cap the queue and reject extra work fast, with a clear signal to come back later. Before starting a queued request, check whether its caller is still waiting, and drop it if not.
+
+Where does your service quietly accept more work than it can finish?
+
+#queues #overload #latency #reliability #backend
