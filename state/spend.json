@@ -126,5 +126,31 @@
    "searches": 0,
    "usd": 0.021796
   }
+ ],
+ "52704939702-1": [
+  {
+   "date": "2026-12-30",
+   "run": "52704939702-1",
+   "label": "story",
+   "model": "claude-opus-5-5",
+   "input": 75,
+   "output": 5757,
+   "cacheWrite": 5849,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.144685
+  },
+  {
+   "date": "2026-12-30",
+   "run": "52704939702-1",
+   "label": "factCheck",
+   "model": "claude-opus-5-5",
+   "input": 14530,
+   "output": 198,
+   "cacheWrite": 0,
+   "cacheRead": 0,
+   "searches": 1,
+   "usd": 0.07208
+  }
  ]
 }
