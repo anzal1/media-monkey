@@ -59,7 +59,11 @@ jobs:
         id: ready
         if: env.SLUG != ''
         run: |
-          mkdir post; for x in mp4 json txt youtube.txt; do git show "origin/reels:staging/$SLUG.$x" > "post/$SLUG.$x"; done
+          mkdir post; for x in json txt youtube.txt; do git show "origin/reels:staging/$SLUG.$x" > "post/$SLUG.$x"; done
+          git fetch -q --depth 1 origin "film-$SLUG"; git show FETCH_HEAD:film.mp4 > "post/$SLUG.mp4"
+          FILM_URL="https://raw.githubusercontent.com/${{ github.repository }}/film-$SLUG/film.mp4"
+          [ "$(curl -sIL "$FILM_URL" | tr -d '\r' | awk 'tolower($1)=="content-length:" {n=$2} END {print n}')" = "$(stat -c %s "post/$SLUG.mp4")" ] || { echo "the public link does not give the film"; exit 1; }
+          echo "FILM_URL=$FILM_URL" >> "$GITHUB_ENV"
           ls -l post; cat "post/$SLUG.txt"
           node factory/youtube.mjs --file "post/$SLUG.mp4" --meta "post/$SLUG.json" --dry-run
 
@@ -72,6 +76,6 @@ jobs:
       - name: Instagram, at the slot
         if: always() && env.PUBLISH == 'true' && steps.ready.outcome == 'success' && steps.r.outputs.ig == 'no'
         run: |
-          node factory/publish.mjs --video-url "https://raw.githubusercontent.com/${{ github.repository }}/reels/staging/$SLUG.mp4" \
+          node factory/publish.mjs --video-url "$FILM_URL" \
             --caption-file "post/$SLUG.txt" --thumb-offset "$(jq -r .coverMs "post/$SLUG.json")" --publish-at "$SLOT" --id-file "$RUNNER_TEMP/ig_id"
           factory/world/remember.sh "igMediaId=$(cat "$RUNNER_TEMP/ig_id")"
