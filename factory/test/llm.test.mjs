@@ -192,3 +192,11 @@ test('on GitHub it signs in with the run\'s own identity; a key, or a laptop, sk
   assert.equal(asked.length, 1);
   await assert.rejects(freshIdentity(env, async () => ({ ok: false, status: 403 })), /id-token: write/);
 });
+
+test('a picture is estimated by the picture, not by the length of its file', () => {
+  const body = (size) => ({ max_tokens: 1000, messages: [{ role: 'user', content: [
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'x'.repeat(size) } }, { type: 'text', text: 'hi' }] }] });
+  const m = 'claude-opus-5-5';
+  assert.equal(worstCase(m, body(500_000), 0), worstCase(m, body(10), 0));
+  assert.ok(worstCase(m, body(10), 0) > 5000 * 4 / 1e6);
+});

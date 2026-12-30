@@ -76,9 +76,13 @@ export function costOf(model, usage) {
 
 // A generous ceiling for one request: two bytes a token for what we send, a
 // full max_tokens back, and every allowed search both billed and read.
+// A picture is billed by its size in pixels, never by its bytes: under 5,000 tokens at the largest.
 const TOKENS_PER_SEARCH = 30_000;
-function worstCase(model, body, maxSearches) {
-  const input = Math.ceil(Buffer.byteLength(JSON.stringify(body)) / 2) + 2000 + maxSearches * TOKENS_PER_SEARCH;
+const TOKENS_PER_IMAGE = 6000;
+export function worstCase(model, body, maxSearches) {
+  let images = 0;
+  const text = JSON.stringify(body, (k, v) => (v?.type === 'image' ? (images++, 'image') : v));
+  const input = Math.ceil(Buffer.byteLength(text) / 2) + images * TOKENS_PER_IMAGE + 2000 + maxSearches * TOKENS_PER_SEARCH;
   const p = priceOf(model, input);
   return (input * p.in * 1.25 + body.max_tokens * p.out) / 1e6 + maxSearches * SEARCH_USD;
 }
