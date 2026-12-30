@@ -1,6 +1,6 @@
 /*
  * post-state.mjs: which finished film goes out next, and what has already been posted.
- *   next   <queue.json> <history.json>             prints slug=, ig=yes|no, yt=yes|no and why=
+ *   next   <queue.json> <history.json> [day]       prints slug=, ig=yes|no, yt=yes|no and why=
  *   add    <queue.json> <post.json>                puts a finished film at the end of the queue
  *   record <queue.json> <history.json> <post.json> k=v [...]   saves the post ids, takes the film off the queue
  *   stale  <history.json>                          prints films posted over 3 days ago, their files can go
@@ -41,7 +41,7 @@ const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const [cmd, a, b, c, ...pairs] = process.argv.slice(2);
   if (cmd === 'next') {
-    console.log(Object.entries(nextPost(readQueue(a), read(b))).map(([k, v]) => `${k}=${v}`).join('\n'));
+    console.log(Object.entries(nextPost(readQueue(a), read(b), c ? new Date(c) : undefined)).map(([k, v]) => `${k}=${v}`).join('\n'));
   } else if (cmd === 'add') {
     const { slug, topic, hook } = read(b);
     write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, added: new Date().toISOString().slice(0, 10) }]);

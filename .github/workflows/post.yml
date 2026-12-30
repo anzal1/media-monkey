@@ -43,7 +43,8 @@ jobs:
           git fetch -q --depth 1 origin reels
           git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
           git show origin/reels:state/queue.json > "$RUNNER_TEMP/queue.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/queue.json"
-          node factory/world/post-state.mjs next "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json" | tee "$RUNNER_TEMP/next"
+          DAY=$(date -u +%Y-%m-%dT%H:%M:%SZ); [ "$PUBLISH" = true ] || DAY=$(date -u -d tomorrow +%Y-%m-%dT%H:%M:%SZ)   # a rehearsal acts out tomorrow
+          node factory/world/post-state.mjs next "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json" "$DAY" | tee "$RUNNER_TEMP/next"
           cat "$RUNNER_TEMP/next" >> "$GITHUB_OUTPUT"
           SLUG=$(sed -n 's/^slug=//p' "$RUNNER_TEMP/next"); echo "SLUG=$SLUG" >> "$GITHUB_ENV"
           if [ "${{ github.event_name }}" = schedule ]; then SLOT=$(node factory/slot.mjs "${{ github.event.schedule }}"); else SLOT=$(date -u +%Y-%m-%dT%H:%M:%SZ); fi
