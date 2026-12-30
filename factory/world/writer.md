@@ -21,7 +21,7 @@ lamp, one seat, one latte) from start to finish: same object, same price, same n
 Spoken aloud, so plain and short. 60 to 85 words in all, 6 to 9 shots, one line a shot. Second person or a
 story told in the past tense. No dashes, brackets, symbols or lists. No "imagine", "basically", "here's the
 thing", "in today's video", no hype. Real terms only when you have shown what they mean. Everything must be
-true and checkable; if a number is not certain, leave it out. Set `source` to a real public document.
+true and checkable; if a number is not certain, leave it out. Set `source` to a real public document: its name, then its https address.
 
 The tone, from a film that worked:
 "You tap pay, and nothing happens." / "So you tap again." / "Now you've paid twice." / "The first payment

@@ -1,7 +1,7 @@
 # words.py x.timeline.json voice_dir: writes when each word is said into the timeline.
 # A speech model listens to the recording (mlx-whisper on a Mac, faster-whisper on Linux). Without one, or if it
 # hears a different number of words, they are placed by the pauses in the voice and by syllables: up to 0.4 s out.
-import sys, json, re, os, wave
+import sys, json, re, os, wave, subprocess
 import numpy as np
 
 
@@ -24,7 +24,9 @@ def listener():
     try:
         from faster_whisper import WhisperModel
         m = WhisperModel('small.en', device='cpu', compute_type='int8')
-        return lambda p: [(w.start, w.end) for s in m.transcribe(p, word_timestamps=True)[0] for w in s.words]
+        # handed the samples, not the file: its own file reader breaks with newer versions of PyAV
+        pcm = lambda p: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32)
+        return lambda p: [(w.start, w.end) for s in m.transcribe(pcm(p), word_timestamps=True)[0] for w in s.words]
     except ImportError: return None
 
 

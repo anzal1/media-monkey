@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run: { shell: bash }   # stops at the first failure, inside pipes too
+
 concurrency:
   group: world   # one film at a time
   cancel-in-progress: false

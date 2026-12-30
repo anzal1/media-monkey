@@ -47,6 +47,7 @@ export function textFaults(s) {
   if (/[\u2014\u2013]|https?:|#/.test(all)) bad.push('no long dashes, links or hashtags in the title or caption');
   const stock = /\b(delve|unlock|supercharge|seamless\w*|game.?changer|dive in|deep dive|elevate|in today's|here's the thing|let that sink in|buckle up|mind.?blow\w*|follow for|link in bio)\b/i.exec(all);
   if (stock) bad.push(`"${stock[0]}" is a stock phrase, say it plainly`);
+  if (!/https:\/\/\S+/.test(s.source || '')) bad.push('the source needs its name and its https address');
   if (!(s.tags?.length >= 4 && s.tags.length <= 6)) bad.push('4 to 6 tags');
   return bad;
 }

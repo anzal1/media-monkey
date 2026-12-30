@@ -18,6 +18,9 @@ on:
 permissions:
   contents: write
 
+defaults:
+  run: { shell: bash }   # stops at the first failure, inside pipes too
+
 concurrency:
   group: post
   cancel-in-progress: false

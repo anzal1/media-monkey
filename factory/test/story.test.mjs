@@ -60,7 +60,7 @@ test('the post text keeps the source for YouTube only, and only when it opens', 
 });
 
 test('captions with dashes, stock phrases or no question are sent back', () => {
-  const s = { title: 'T', tags: ['a', 'b', 'c', 'd'], caption: good().caption };
+  const s = { title: 'T', tags: ['a', 'b', 'c', 'd'], source: 'Docs: https://example.org', caption: good().caption };
   assert.deepEqual(textFaults(s), []);
   assert.equal(textFaults({ ...s, caption: s.caption.replace(/\?/g, '.') + ' This is a game changer \u2014 really.' }).length, 3);
 });
