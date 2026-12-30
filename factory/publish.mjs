@@ -167,3 +167,5 @@ if (publishAt) {
 const pub = await gpost(`${IG_USER_ID}/media_publish`, { creation_id: containerId });
 console.log('published media id:', pub.id);
 if (idFile) writeFileSync(idFile, pub.id);
+// a link for the log; the post is already out, so failing to read it back must not fail the run
+try { console.log('live at:', (await gget(pub.id, { fields: 'permalink' })).permalink); } catch { console.log('live, the link could not be read'); }

@@ -59,5 +59,8 @@ in that shot's line. Use "start" for what is already true when the shot opens.
 `room`: shop, library, post, cafe or servers. Choose the one that suits the example. `other`: their hoodie and
 whether they wear glasses, headphones or nothing. `hook`: the words on screen for the first two seconds, 10 to
 24 characters, capitals, a complete small shock such as "ONE LAMP. TWO CHARGES."
-`caption`: two or three short plain sentences and one honest question. `title`: under 60 characters.
+`caption`: what people read under the film, 250 to 700
+characters in three or four short paragraphs with a blank line between them. First the moment in one or two short
+sentences. Then why it happens, with a real incident only if you are sure of every detail. Then the fix, in a way a
+working engineer could use today. Last, one honest question. No links, no hashtags, nothing the film contradicts. `title`: under 60 characters.
 `tags`: 4 to 6 lower case words without #.

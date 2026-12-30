@@ -2,7 +2,7 @@
  "slug": "empty-backup",
  "hook": "THE BACKUP WAS EMPTY.",
  "title": "The backup ran every night and saved nothing",
- "caption": "A backup job can run every night and save almost nothing. In 2017 GitLab found its database backups were only a few bytes, and the failure emails had bounced. When did you last restore one of yours?",
+ "caption": "The backup ran every night. The day you need it, it's empty.\n\nThis happened to GitLab in 2017. An engineer wiped the wrong database server, and when the team went for the nightly backup, there was nothing there. The job had been failing. It did send warning emails, but the mail server rejected them, so nobody knew.\n\nThe fix is boring and it works: once a week, restore a backup to a spare server and count the rows.\n\nWhen did you last restore one of yours?",
  "tags": [
   "backups",
   "databases",

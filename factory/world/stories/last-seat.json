@@ -2,7 +2,7 @@
  "slug": "last-seat",
  "hook": "ONE SEAT. TWO TICKETS.",
  "title": "Two fans, one seat, the same second",
- "caption": "Two people bought the last concert seat at the same moment, and both got a ticket. Both checked the seat, both saw free, and both wrote sold. Locking the row when you read it makes the second buyer wait their turn. Have you ever found a plain read where a locking read should have been?",
+ "caption": "Two people bought the last concert seat in the same second. Both got a ticket.\n\nBoth requests checked the seat, both saw it was free, and both wrote \"sold\". Each one was right when it looked. The bug is the gap between checking and writing.\n\nThe fix is to lock the row when you read it. In Postgres that is SELECT ... FOR UPDATE: the second buyer waits, then sees the seat is gone.\n\nWhere does your code check first and write later?",
  "tags": [
   "concurrency",
   "databases",

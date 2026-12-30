@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ask } from '../llm.mjs';
 import { factCheck } from '../script.mjs';
 import { readHistory } from '../topics.mjs';
+import { readQueue } from './post-state.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (f) => fs.readFileSync(path.join(HERE, f), 'utf8');
@@ -36,41 +37,64 @@ function pace(s) {
   return s;
 }
 
+/** What is wrong with the words that are read, not heard: they go out under his name with nobody in between. */
+export function textFaults(s) {
+  const bad = [], cap = s.caption || '', all = `${s.title}\n${cap}`;
+  if (cap.length < 180 || cap.length > 900) bad.push(`the caption is ${cap.length} characters, it needs 180 to 900`);
+  if (!cap.includes('\n\n')) bad.push('the caption needs blank lines between its short paragraphs');
+  if (!cap.includes('?')) bad.push('the caption needs its one honest question');
+  if (!s.title || s.title.length > 60) bad.push('the title must be 1 to 60 characters');
+  if (/[\u2014\u2013]|https?:|#/.test(all)) bad.push('no long dashes, links or hashtags in the title or caption');
+  const stock = /\b(delve|unlock|supercharge|seamless\w*|game.?changer|dive in|deep dive|elevate|in today's|here's the thing|let that sink in|buckle up|mind.?blow\w*|follow for|link in bio)\b/i.exec(all);
+  if (stock) bad.push(`"${stock[0]}" is a stock phrase, say it plainly`);
+  if (!(s.tags?.length >= 4 && s.tags.length <= 6)) bad.push('4 to 6 tags');
+  return bad;
+}
+
 function faults(story) {
   const file = path.join(HERE, 'stories', `${story.slug}.json`);
   fs.writeFileSync(file, JSON.stringify(story, null, 1) + '\n');
-  try { execFileSync('python3', ['plan.py', file], { cwd: HERE, encoding: 'utf8' }); return []; }
-  catch (e) { if (e.stdout?.trim()) return e.stdout.trim().split('\n'); throw e; }
+  try { execFileSync('python3', ['plan.py', file], { cwd: HERE, encoding: 'utf8' }); return textFaults(story); }
+  catch (e) { if (e.stdout?.trim()) return [...e.stdout.trim().split('\n'), ...textFaults(story)]; throw e; }
 }
 
 export async function writeStory(topic, { log = console.log } = {}) {
   const system = `${read('writer.md')}\n\n## A complete example of the format\n${read('stories/stampede.json')}`;
+  const taken = new Set([...readHistory(), ...readQueue()].map((h) => h.slug));
   let note = '', last = null;
   for (let n = 1; n <= 4; n++) {
     const prompt = last ? `This story about "${topic}" has problems:\n- ${note}\n\nFix them and keep what works. Return the whole story.\n\n${JSON.stringify(last)}`
       : `Write the story for: ${topic}\n\nBefore you settle, think of the funniest true version of this moment, and check that each shot could be understood with the sound off.`;
     const s = pace(JSON.parse(await ask({ label: 'story', prompt, system, schema })));
     s.slug = s.slug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); s.topic = topic; last = s;
+    if (taken.has(s.slug)) s.slug = `${s.slug.slice(0, 36)}-${taken.size}`;
     const bad = faults(s);
     if (bad.length) { log(`  draft ${n}: ${bad.join('; ')}`); note = bad.join('\n- '); continue; }
-    const wrong = await factCheck({ hook: s.hook, beats: s.shots.map((x) => ({ text: x.say, source: s.source })) }, { log });
+    const wrong = await factCheck({ hook: s.hook, beats: [...s.shots.map((x) => x.say), s.caption.replace(/\s+/g, ' ')].map((text) => ({ text, source: s.source })) }, { log });
     if (!wrong) { log(`  story ok on draft ${n}: ${s.shots.length} shots, "${s.hook}"`); return s; }
-    note = wrong.map((x) => `the line of shot ${x.beat} says "${x.claim}", which is wrong. True: ${x.fix}`).join('\n- ');
+    note = wrong.map((x) => `${+x.beat > s.shots.length ? 'the caption' : +x.beat ? `the line of shot ${x.beat}` : 'the hook'} says "${x.claim}", which is wrong. True: ${x.fix}`).join('\n- ');
   }
   fs.rmSync(path.join(HERE, 'stories', `${last.slug}.json`), { force: true });
   throw new Error('no usable story after 4 drafts');
 }
 
-/** The next idea nobody has filmed: walk the list in order, skipping what history already has. */
-export function nextStory() {
-  const done = new Set(readHistory().map((h) => h.topic));
-  const left = JSON.parse(read('topics.json')).filter((t) => !done.has(t));
-  if (!left.length) throw new Error('every story topic is used, add more to world/topics.json');
-  return left[0];
+/** An idea nobody has filmed. When the list runs out, Claude adds to it in the same style. */
+export async function nextStory(now = Date.now()) {
+  const list = JSON.parse(read('topics.json'));
+  const made = fs.readdirSync(path.join(HERE, 'stories')).filter((f) => !f.endsWith('.timeline.json')).map((f) => JSON.parse(read(`stories/${f}`)));
+  const done = new Set([...readHistory(), ...readQueue(), ...made].map((h) => h.topic));
+  let left = list.filter((t) => !done.has(t));
+  if (!left.length) {
+    const more = JSON.parse(await ask({ label: 'topics', schema: obj({ topics: { type: 'array', items: str } }), prompt: 'Ideas for short animated films that each teach engineers one real mechanism ' +
+      'through a small human moment. Write 10 new ones in exactly this style, none that repeats a mechanism already used.\n\nUsed:\n' + [...new Set([...list, ...done])].filter(Boolean).join('\n') })).topics;
+    left = more.filter((t) => !done.has(t));
+  }
+  // not always the first: an idea that cannot be written must not block every day after it
+  return left[Math.floor(now / 864e5) % Math.min(5, left.length)];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const topic = process.argv[2] || nextStory();
+  const topic = process.argv[2] || await nextStory();
   console.log(`story: ${topic}`);
   console.log((await writeStory(topic)).slug);
 }

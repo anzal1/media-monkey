@@ -1,0 +1,175 @@
+name: Make the next film
+
+# Writes, fact checks, voices, renders and finishes one film, looks it over, and puts it in the queue.
+# Posts nothing: "Post the next film" takes the oldest one from the queue each day. Rendering takes about
+# two and a half hours on 16 free machines, so films are made ahead, up to three.
+on:
+  schedule:
+    - cron: "0 9 * * *"    # after the day's post; GitHub often starts it hours late, which is fine
+  workflow_dispatch:
+  push:
+    branches: [revive]
+    paths: [factory/world/film-request.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world   # one film at a time
+  cancel-in-progress: false
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # saves what the run cost
+      id-token: write   # signs in to Claude
+    outputs:
+      slug: ${{ steps.story.outputs.slug }}
+      frames: ${{ steps.voice.outputs.frames }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Memory, queue and spend so far
+        id: memory
+        run: |
+          git fetch -q --depth 1 origin reels
+          git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
+          git show origin/reels:state/queue.json > "$RUNNER_TEMP/queue.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/queue.json"
+          node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
+          { echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json"; echo "MEDIAMONKEY_QUEUE=$RUNNER_TEMP/queue.json"
+            echo "MEDIAMONKEY_LEDGER=$RUNNER_TEMP/spend.json"; echo "MEDIAMONKEY_RUN_ID=${{ github.run_id }}-${{ github.run_attempt }}"; } >> "$GITHUB_ENV"
+          WAITING=$(jq length "$RUNNER_TEMP/queue.json")
+          echo "$WAITING films waiting"
+          [ "$WAITING" -ge 3 ] && echo "enough for now" || echo "go=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.memory.outputs.go
+        with:
+          path: |
+            ~/.cache/voila/models
+            ~/.cache/huggingface
+          key: kokoro-whisper-v1-${{ hashFiles('factory/config.json') }}
+          restore-keys: |
+            kokoro-whisper-v1-
+            kokoro-82m-v1-
+      - name: Tools
+        if: steps.memory.outputs.go
+        run: |
+          npm ci
+          sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg
+          pip install -q numpy pillow faster-whisper
+      - name: Write the story and check its facts
+        id: story
+        if: steps.memory.outputs.go
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/github-identity
+        run: |
+          set -o pipefail
+          node factory/world/story.mjs | tee "$RUNNER_TEMP/story.log"
+          SLUG=$(tail -1 "$RUNNER_TEMP/story.log")
+          [ -f "factory/world/stories/$SLUG.json" ]
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"; echo "SLUG=$SLUG" >> "$GITHUB_ENV"
+      - name: Save what it cost
+        if: always() && env.MEDIAMONKEY_LEDGER != '' && steps.memory.outputs.go
+        run: |
+          factory/push-state.sh "spend: $MEDIAMONKEY_RUN_ID" \
+            'node "$REPO/factory/state.mjs" ledger-save state/spend.json "$MEDIAMONKEY_LEDGER" "$MEDIAMONKEY_RUN_ID"'
+      - name: Voice, sound and the words of the post
+        id: voice
+        if: steps.memory.outputs.go
+        run: |
+          S=factory/world/stories/$SLUG
+          node factory/world/voice.mjs $S.json "$RUNNER_TEMP/voice" | tee "$RUNNER_TEMP/voice.log"
+          mkdir -p made
+          python3 factory/world/sound_story.py $S.json "$RUNNER_TEMP/voice" made/sound.wav
+          node factory/world/post-text.mjs $S.json made
+          cp $S.json made/story.json; cp $S.timeline.json made/story.timeline.json
+          echo "frames=$(jq '.duration * 24 | ceil' $S.timeline.json)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.memory.outputs.go
+        with: { name: story, path: made, retention-days: 14 }
+
+  frames:
+    needs: write
+    if: needs.write.outputs.slug != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    env:
+      SLUG: ${{ needs.write.outputs.slug }}
+      FRAMES: ${{ needs.write.outputs.frames }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/pip, key: bpy-5.2.6 }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
+          pip install -q bpy==5.2.6
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: made }
+      - name: Render every 16th frame
+        run: |
+          set -o pipefail
+          cp made/story.json "factory/world/stories/$SLUG.json"; cp made/story.timeline.json "factory/world/stories/$SLUG.timeline.json"
+          python factory/world/render.py --shot "$SLUG" --frames "0:$FRAMES" --step 16 --offset ${{ matrix.part }} --scale 75 --samples 48 --out frames | grep --line-buffered -E "FRAME|Error"
+      - uses: actions/upload-artifact@v4
+        with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 3 }
+
+  finish:
+    needs: [write, frames]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # puts the film in the queue
+      id-token: write   # signs in to Claude to look the film over
+    env:
+      SLUG: ${{ needs.write.outputs.slug }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: made }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "frames-*", path: frames, merge-multiple: true }
+      - run: npm ci && sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg && pip install -q numpy pillow
+      - name: Join, caption, grade and mix
+        run: |
+          S=factory/world/stories/$SLUG
+          cp made/story.json $S.json; cp made/story.timeline.json $S.timeline.json
+          [ "$(ls frames | wc -l)" -eq "${{ needs.write.outputs.frames }}" ] || { echo "frames are missing"; exit 1; }
+          ffmpeg -v error -y -framerate 24 -pattern_type glob -i 'frames/*.png' -c:v libx264 -crf 8 -preset medium -pix_fmt yuv444p world.mp4
+          factory/world/finish_story.sh world.mp4 made/sound.wav "$(jq -r .hook $S.json)" "made/$SLUG.mp4" $S.timeline.json
+      - uses: actions/upload-artifact@v4
+        with: { name: film, path: "made/${{ env.SLUG }}.mp4", retention-days: 14 }
+      - name: Check the file
+        run: python3 factory/world/check_film.py "made/$SLUG.mp4" "factory/world/stories/$SLUG.timeline.json"
+      - name: Look it over
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/github-identity
+        run: |
+          git fetch -q --depth 1 origin reels
+          node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
+          export MEDIAMONKEY_LEDGER="$RUNNER_TEMP/spend.json" MEDIAMONKEY_RUN_ID="${{ github.run_id }}-${{ github.run_attempt }}"
+          OK=0; node factory/world/look.mjs "made/$SLUG.mp4" "factory/world/stories/$SLUG.json" || OK=1
+          factory/push-state.sh "spend: $MEDIAMONKEY_RUN_ID" \
+            'node "$REPO/factory/state.mjs" ledger-save state/spend.json "$MEDIAMONKEY_LEDGER" "$MEDIAMONKEY_RUN_ID"'
+          exit $OK
+      - name: Put it in the queue
+        run: factory/world/enqueue.sh made "$SLUG"

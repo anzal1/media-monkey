@@ -1,4 +1,5 @@
-{ "slug": "stampede", "hook": "ONE PRICE EXPIRED.", "room": "cafe", "other": { "hoodie": "teal", "wears": "headphones" },
+{
+ "topic": "one hot price expires in the cache and everyone hits the database at once (cache stampede)", "slug": "stampede", "hook": "ONE PRICE EXPIRED.", "room": "cafe", "other": { "hoodie": "teal", "wears": "headphones" },
   "shots": [
     { "say": "At noon, one saved price expired.", "after": 0.3, "frame": "kid",
       "cards": [{ "by": "kid", "lines": [{ "text": "LATTE" }, { "text": "$4", "size": "big" }], "stamp": { "text": "EXPIRED", "colour": "red", "on": "expired" } }],

@@ -1,19 +1,55 @@
 /*
- * post-state.mjs: what has this film already been posted to?
- *   check  <history.json> <slug>            prints ig=yes|no and yt=yes|no
- *   record <history.json> <slug> k=v [...]  adds or updates the film's entry
+ * post-state.mjs: which finished film goes out next, and what has already been posted.
+ *   next   <queue.json> <history.json>             prints slug=, ig=yes|no, yt=yes|no and why=
+ *   add    <queue.json> <post.json>                puts a finished film at the end of the queue
+ *   record <queue.json> <history.json> <post.json> k=v [...]   saves the post ids, takes the film off the queue
+ *   stale  <history.json>                          prints films posted over 3 days ago, their files can go
+ * post.json is what post-text.mjs wrote beside the film: slug, topic, hook, title, tags.
  */
 import fs from 'node:fs';
-import path from 'node:path';
-const [cmd, file, slug, ...pairs] = process.argv.slice(2);
-const all = JSON.parse(fs.readFileSync(file, 'utf8'));   // an unreadable history must stop the post, not look empty
-const at = all.findIndex((h) => h.slug === slug);
-if (cmd === 'check') {
-  console.log(`ig=${all[at]?.igMediaId ? 'yes' : 'no'}\nyt=${all[at]?.ytVideoId ? 'yes' : 'no'}`);
-} else if (cmd === 'record') {
-  const s = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'stories', `${slug}.json`), 'utf8'));
-  const seen = Object.fromEntries(pairs.map((p) => p.split(/=(.*)/s).slice(0, 2)).filter(([, v]) => v));
-  const entry = { slug, topic: s.topic, hook: s.hook, source: 'world', lang: 'en', ...all[at], ...seen };
-  if (at < 0) all.push(entry); else all[at] = entry;
-  fs.writeFileSync(file, JSON.stringify(all, null, 2) + '\n');
-} else { console.error('usage: post-state.mjs check|record <history> <slug> [k=v ...]'); process.exit(2); }
+import { pathToFileURL } from 'node:url';
+
+const DAY = 864e5;
+export const readQueue = (f = process.env.MEDIAMONKEY_QUEUE) => (f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []);
+const whole = (h) => Boolean(h.igMediaId && h.ytVideoId);
+
+/** One film a day. A film that reached only one of the two places today is finished first. */
+export function nextPost(queue, history, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const today = history.filter((h) => h.source === 'world' && (h.publishedAt || '').startsWith(day));
+  const half = today.find((h) => !whole(h));
+  if (!half && today.length) return { slug: '', ig: 'no', yt: 'no', why: 'already posted today' };
+  const slug = half?.slug || queue.find((q) => !history.some((h) => h.slug === q.slug && (h.igMediaId || h.ytVideoId)))?.slug || '';
+  return { slug, ig: half?.igMediaId ? 'yes' : 'no', yt: half?.ytVideoId ? 'yes' : 'no', why: half ? 'finishing today' : slug ? 'next in the queue' : 'the queue is empty' };
+}
+
+export function record(history, post, ids) {
+  const seen = Object.fromEntries(Object.entries(ids).filter(([, v]) => v));
+  const old = history.find((h) => h.slug === post.slug);
+  const entry = { slug: post.slug, topic: post.topic, hook: post.hook, source: 'world', lang: 'en', ...old, ...seen };
+  return old ? history.map((h) => (h === old ? entry : h)) : [...history, entry];
+}
+
+export const stale = (history, now = new Date()) => history
+  .filter((h) => h.source === 'world' && h.publishedAt && now - new Date(h.publishedAt) > 3 * DAY).map((h) => h.slug);
+
+// an unreadable history must stop the post, not look empty; only a queue that does not exist yet is empty
+const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+const write = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const [cmd, a, b, c, ...pairs] = process.argv.slice(2);
+  if (cmd === 'next') {
+    console.log(Object.entries(nextPost(readQueue(a), read(b))).map(([k, v]) => `${k}=${v}`).join('\n'));
+  } else if (cmd === 'add') {
+    const { slug, topic, hook } = read(b);
+    write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, added: new Date().toISOString().slice(0, 10) }]);
+  } else if (cmd === 'record') {
+    const post = read(c), ids = Object.fromEntries(pairs.map((p) => p.split(/=(.*)/s).slice(0, 2)));
+    write(b, record(read(b), post, ids));
+    write(a, readQueue(a).filter((q) => q.slug !== post.slug));
+  } else if (cmd === 'stale') {
+    console.log(stale(read(a)).join('\n'));
+  } else { console.error('usage: post-state.mjs next|add|record|stale ...'); process.exit(2); }
+}
