@@ -16,6 +16,7 @@ ap.add_argument('--times')
 ap.add_argument('--fps', type=int, default=24); ap.add_argument('--scale', type=int, default=100)
 ap.add_argument('--samples', type=int, default=64); ap.add_argument('--gpu', action='store_true')
 ap.add_argument('--threads', type=int, default=0); ap.add_argument('--blur', type=int, default=0)
+ap.add_argument('--race', help='name:key=value,key=value;name2:... one still each, timed, to compare settings')
 ap.add_argument('--out', required=True)
 a = ap.parse_args(argv)
 
@@ -64,7 +65,17 @@ def shoot(t, path):
     t0 = time.time(); bpy.ops.render.render(write_still=True)
     print('FRAME', os.path.basename(path), '%.1fs' % (time.time() - t0), flush=True)
 
-if a.times:
+if a.race:   # each racer starts from the same base; keys are cycles settings, r.x is a render setting
+    os.makedirs(a.out, exist_ok=True); shoot(a.t - .5, os.path.join(os.path.abspath(a.out), 'warmup.png'))
+    for one in a.race.split(';'):
+        name, _, sets = one.partition(':'); old = []
+        for kv in filter(None, sets.split(',')):
+            k, v = kv.split('='); on = r if k.startswith('r.') else cy; k = k.removeprefix('r.')
+            old.append((on, k, getattr(on, k))); was = getattr(on, k)
+            setattr(on, k, v == '1' if isinstance(was, bool) else type(was)(v))
+        print('RACE', name); shoot(a.t, os.path.join(os.path.abspath(a.out), name + '.png'))
+        for on, k, v in reversed(old): setattr(on, k, v)
+elif a.times:
     os.makedirs(a.out, exist_ok=True)
     for x in a.times.split(','): shoot(float(x), os.path.join(os.path.abspath(a.out), 't%05.2f.png' % float(x)))
 elif a.frames:
