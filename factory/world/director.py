@@ -290,6 +290,7 @@ def play(slug):
             if both: v = (0, -2.08, .64), (.0, 0, .375 - .02 * bool(s['things'])), 1.80, 40
             elif s['machine']: v = (-.08, -1.86, .80), (.01, -.20, .285), 1.58, 40
             elif solo_things: v = (0, -1.92, .60), (0, 0, .335), 1.66, 42
+            elif s['cards'] and s['things']: v = (0, -2.02, .62), (0, 0, .305), 1.72, 42   # the thing stands in front of the card: keep it above the captions
             else: v = (0, -1.80, .57), (0, 0, .385), 1.50, 42
             return deep.place(s, q, *v, z)
         deep.dress(s, t, view); pos, at, focus, lens = view(t, z); aim(pos, at, focus=focus, lens=lens)
