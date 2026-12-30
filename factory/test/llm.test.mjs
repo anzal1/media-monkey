@@ -200,3 +200,17 @@ test('a picture is estimated by the picture, not by the length of its file', () 
   assert.equal(worstCase(m, body(500_000), 0), worstCase(m, body(10), 0));
   assert.ok(worstCase(m, body(10), 0) > 5000 * 4 / 1e6);
 });
+
+test('a story that needs a rewrite fits inside the real caps', async () => {
+  const HERE = path.dirname(new URL(import.meta.url).pathname);
+  const world = (f) => fs.readFileSync(path.join(HERE, '../world', f), 'utf8');
+  // what these calls really cost on GitHub, rounded up
+  const cost = { story: { input_tokens: 2000, output_tokens: 7000, cache_creation_input_tokens: 5900 },
+    factCheck: { input_tokens: 15_000, output_tokens: 300, server_tool_use: { web_search_requests: 1 } } };
+  let label;
+  use(fake(() => reply('CLEAN', { usage: cost[label] })), null);
+  for (let draft = 1; draft <= 2; draft++) {
+    label = 'story'; await ask({ label, system: world('writer.md') + world('stories/stampede.json'), prompt: 'x'.repeat(draft > 1 ? 5000 : 300) });
+    label = 'factCheck'; await ask({ label, prompt: 'x'.repeat(3500), search: {} });
+  }
+});
