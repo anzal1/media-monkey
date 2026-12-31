@@ -1,0 +1,9 @@
+You changed your profile photo, and your mum still sees the old one. Nothing is broken. Every copy is just doing what it was told.
+
+Images get cached on CDN servers and in the browser, each with a lifetime set by Cache-Control max-age. Until that lifetime runs out, the old copy counts as valid and keeps being served.
+
+A CDN purge clears the servers but cannot reach the copy already sitting on someone's phone. So put a version or content hash in the image URL, cache it for a long time, and let the new URL miss every cache. Keep the page that points to it short lived.
+
+Do you version your image URLs, or do you still rely on purges?
+
+#caching #cdn #http #webdev #backend

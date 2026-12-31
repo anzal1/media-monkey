@@ -1,0 +1,15 @@
+{
+  "slug": "stale-photo",
+  "topic": "you updated your profile photo and still see the old one (stale cache, cache invalidation)",
+  "hook": "NEW PHOTO. OLD FACE.",
+  "title": "Why your new profile photo still shows the old one",
+  "descriptionFile": "stale-photo.youtube.txt",
+  "tags": [
+    "caching",
+    "cdn",
+    "http",
+    "webdev",
+    "backend"
+  ],
+  "coverMs": 1000
+}
