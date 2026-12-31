@@ -4,7 +4,10 @@ name: Post the next film
 # A push to revive that touches post-request.json is a rehearsal: it checks everything and posts nothing.
 on:
   schedule:
-    - cron: "0 2 * * *"    # GitHub starts this three to five hours late; the post waits for its slot (slot.mjs)
+    # GitHub starts these up to eight hours late. The first to arrive waits for 13:00 in India, the rest find the day done.
+    - cron: "17 0 * * *"
+    - cron: "17 2 * * *"
+    - cron: "17 4 * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -49,10 +52,15 @@ jobs:
           DAY=$(date -u +%Y-%m-%dT%H:%M:%SZ); [ "$PUBLISH" = true ] || DAY=$(date -u -d tomorrow +%Y-%m-%dT%H:%M:%SZ)   # a rehearsal acts out tomorrow
           node factory/world/post-state.mjs next "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json" "$DAY" | tee "$RUNNER_TEMP/next"
           cat "$RUNNER_TEMP/next" >> "$GITHUB_OUTPUT"
-          SLUG=$(sed -n 's/^slug=//p' "$RUNNER_TEMP/next"); echo "SLUG=$SLUG" >> "$GITHUB_ENV"
-          if [ "${{ github.event_name }}" = schedule ]; then SLOT=$(node factory/slot.mjs "${{ github.event.schedule }}"); else SLOT=$(date -u +%Y-%m-%dT%H:%M:%SZ); fi
+          SLUG=$(sed -n 's/^slug=//p' "$RUNNER_TEMP/next")
+          if [ "${{ github.event_name }}" = schedule ]; then SLOT=$(node factory/slot.mjs today); else SLOT=$(date -u +%Y-%m-%dT%H:%M:%SZ); fi
+          if [ "$SLOT" = early ]; then echo "too early to wait for the slot, a later try takes it"; exit 0; fi
+          echo "SLUG=$SLUG" >> "$GITHUB_ENV"
           echo "SLOT=$SLOT" >> "$GITHUB_ENV"; echo "slot $SLOT, posting for real: $PUBLISH"
-          grep -q "why=the queue is empty" "$RUNNER_TEMP/next" && { echo "::error::No film is ready, so nothing goes out today"; exit 1; } || true
+          if grep -q "why=the queue is empty" "$RUNNER_TEMP/next"; then
+            echo "::error::No film is ready, so nothing goes out today"
+            case "${{ github.event.schedule }}" in "17 0 * * *"|"17 2 * * *") ;; *) exit 1 ;; esac   # one alarm a day, from the last try
+          fi
       - name: Are both accounts still connected
         run: node factory/check-connections.mjs
       - name: Get the film and show the exact posts

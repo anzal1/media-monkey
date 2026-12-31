@@ -20,6 +20,13 @@ export function slotFor(cron, now = new Date()) {
   return new Date(nominal.getTime() + SLOT_LEAD_MS);
 }
 
+/** The daily film goes out at 07:30 UTC, 13:00 in India. A job may wait 5.5 hours; earlier than that, a later try takes it. */
+export function todaysSlot(now = new Date()) {
+  const slot = new Date(`${now.toISOString().slice(0, 10)}T07:30:00Z`);
+  return { slot, early: slot - now > SLOT_LEAD_MS };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log(slotFor(process.argv[2]).toISOString());
+  if (process.argv[2] === 'today') { const { slot, early } = todaysSlot(); console.log(early ? 'early' : slot.toISOString()); }
+  else console.log(slotFor(process.argv[2]).toISOString());
 }

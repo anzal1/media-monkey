@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { nextPost, record } from '../world/post-state.mjs';
+import { todaysSlot } from '../slot.mjs';
 import { postText } from '../world/post-text.mjs';
 import { textFaults } from '../world/story.mjs';
 
@@ -63,4 +64,10 @@ test('captions with dashes, stock phrases or no question are sent back', () => {
   const s = { title: 'T', tags: ['a', 'b', 'c', 'd'], source: 'Docs: https://example.org', caption: good().caption };
   assert.deepEqual(textFaults(s), []);
   assert.equal(textFaults({ ...s, caption: s.caption.replace(/\?/g, '.') + ' This is a game changer \u2014 really.' }).length, 3);
+});
+
+test('a try that GitHub starts at any hour aims for 13:00 in India or leaves it to a later try', () => {
+  const at = (t) => { const r = todaysSlot(new Date(`2027-01-01T${t}:00Z`)); return r.early ? 'early' : r.slot.toISOString(); };
+  assert.equal(at('00:20'), 'early');
+  for (const t of ['02:20', '07:10', '08:55']) assert.equal(at(t), '2027-01-01T07:30:00.000Z');
 });
