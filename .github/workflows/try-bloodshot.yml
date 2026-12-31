@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, ubuntu-24.04, ubuntu-24.04-arm]
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -27,7 +27,7 @@ jobs:
         run: |
           nproc; lscpu | grep -E 'Model name|MHz'
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends clang-20 glslc zlib1g-dev rsync unzip libfribidi-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libpng-dev libcairo2-dev libexif-dev libglu1-mesa-dev libicu-dev pkg-config libwayland-dev libxcb1-dev libxkbcommon-dev libvulkan-dev libva-dev libdrm-dev ffmpeg libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev libswscale-dev libswresample-dev fonts-noto-core fonts-dejavu-core fonts-liberation > /dev/null
+          sudo apt-get install -y -qq --no-install-recommends clang-20 glslc zlib1g-dev rsync unzip libfribidi-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libpng-dev libcairo2-dev libexif-dev libglu1-mesa-dev libicu-dev pkg-config libwayland-dev libxcb1-dev libxkbcommon-dev libvulkan-dev mesa-vulkan-drivers libva-dev libdrm-dev ffmpeg libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev libswscale-dev libswresample-dev fonts-noto-core fonts-dejavu-core fonts-liberation > /dev/null
           echo "BLOOD_CC=clang-20" >> "$GITHUB_ENV"
           a=$(uname -m); mkdir -p ~/.local/opt/wgpu-29
           curl -fsSL -o /tmp/w.zip https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-$a-release.zip && unzip -q /tmp/w.zip -d ~/.local/opt/wgpu-29
@@ -49,6 +49,9 @@ jobs:
       - name: Full frame with OIDN
         if: runner.os == 'macOS' && always()
         run: cd bs && time BLOODSHOT_DENOISE=oidn BLOODSHOT_SPP=32 ./target/pisa --still ../out/full-oidn.png --at f60
+      - name: Raw frame with guides
+        if: always()
+        run: cd bs && mkdir -p ../out/aov && BLOODSHOT_AOV_DIR=$PWD/../out/aov BLOODSHOT_SPP=16 ./target/pisa --size 540x960 --still ../out/aov/still.png --at f60; ls -la ../out/aov
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "try-${{ matrix.os }}", path: out, retention-days: 3 }
