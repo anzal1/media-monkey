@@ -1,0 +1,756 @@
+/// Pisa, about 1178. Three storeys of a leaning marble tower, and a small toy monkey who has noticed.
+/// Silent, portrait 1080x1920, 3 s. Toy scale: the monkey is 1.25 units tall.
+namespace bloodshot.pisa
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn sin(a: f32) -> f32 { std.f32.sin(a) }
+priv fn cos(a: f32) -> f32 { std.f32.cos(a) }
+priv const PI: f32 = std.f32.PI
+priv const TAU: f32 = std.f32.TAU
+
+/// Deterministic 0..1 scatter value.
+priv fn rnd(i: u64, salt: u64) -> f32 {
+    bloodshot.fract01(sin(i.to_f32() * 12.9898 + salt.to_f32() * 78.233) * 4375.5453)
+}
+
+// ---------- tower ----------
+
+priv const R0: f32 = 1.80 // ground storey arcade
+priv const R1: f32 = 1.72 // loggia arcades
+priv const RI: f32 = 1.36 // inner drum
+priv const H0: f32 = 2.05
+priv const H1: f32 = 1.34
+priv const TOP: f32 = H0 + H1 + H1
+
+/// Cylinder wall with metric UVs so the block texture keeps its scale.
+priv fn drum(mut m: bloodshot.Mesh3D, r: f32, y0: f32, y1: f32) {
+    let n = 96u64
+    let base = m.positions.len()
+    let turns = std.f32.max(1.0, std.f32.floor(TAU * r / 1.6 + 0.5))
+    for i in 0..(n + 1) {
+        let a = i.to_f32() / n.to_f32() * TAU
+        let d = v(sin(a), 0.0, cos(a))
+        let u = i.to_f32() / n.to_f32() * turns
+        m.vertex(v(d.x * r, y0, d.z * r), d, u, y0 / 1.6)
+        m.vertex(v(d.x * r, y1, d.z * r), d, u, y1 / 1.6)
+    }
+    for i in 0..n {
+        let k = base + i * 2
+        m.triangle(k, k + 2, k + 1)
+        m.triangle(k + 1, k + 2, k + 3)
+    }
+}
+
+priv fn ring_band(mut m: bloodshot.Mesh3D, r_in: f32, r: f32, y: f32, h: f32) {
+    // Moulded cornice: fillet, ovolo, top slab.
+    let p: Vec<bloodshot.Profile3D> = [
+        bloodshot.profile3d(r_in, y), bloodshot.profile3d(r - 0.07, y), bloodshot.profile3d(r - 0.055, y + h * 0.25)
+        bloodshot.profile3d(r - 0.01, y + h * 0.5), bloodshot.profile3d(r + 0.025, y + h * 0.58)
+        bloodshot.profile3d(r + 0.03, y + h * 0.92), bloodshot.profile3d(r + 0.015, y + h), bloodshot.profile3d(r_in, y + h)
+    ]
+    let part = bloodshot.Mesh3D.lathe_profile(p.view_of(), bloodshot.LatheOptions { segments: 120u32 })
+    m.push_mesh(part, bloodshot.Transform3D {})
+}
+
+priv fn column(mut m: bloodshot.Mesh3D, at: bloodshot.Transform3D, h: f32, r: f32) {
+    let w = r * 3.1
+    m.push_box_xform(v(w, r * 0.7, w), at.compose(bloodshot.Transform3D.at(v(0.0, r * 0.35, 0.0))), 1.0)
+    let p: Vec<bloodshot.Profile3D> = [
+        bloodshot.profile3d(r * 1.45, r * 0.7), bloodshot.profile3d(r * 1.5, r * 1.0), bloodshot.profile3d(r * 1.1, r * 1.4)
+        bloodshot.profile3d(r, r * 1.7), bloodshot.profile3d(r * 0.88, h - r * 3.4), bloodshot.profile3d(r * 1.12, h - r * 3.2)
+        bloodshot.profile3d(r * 0.95, h - r * 2.9), bloodshot.profile3d(r * 1.15, h - r * 2.0), bloodshot.profile3d(r * 1.75, h - r * 0.8)
+    ]
+    let shaft = bloodshot.Mesh3D.lathe_profile(p.view_of(), bloodshot.LatheOptions { segments: 20u32, crease_deg: 50.0 })
+    m.push_mesh(shaft, at)
+    m.push_box_xform(v(w * 1.2, r * 0.8, w * 1.2), at.compose(bloodshot.Transform3D.at(v(0.0, h - r * 0.4, 0.0))), 1.0)
+}
+
+/// Arcade: n round arches on columns, wall above. `solid` keeps the wall behind close.
+priv fn arcade(mut m: bloodshot.Mesh3D, n: u64, r: f32, y: f32, h: f32, col_r: f32) {
+    // Measured at the outer face, so neighbouring panels meet without a gap.
+    let half = (r + 0.086) * std.f32.tan(PI / n.to_f32())
+    let rad = r * std.f32.tan(PI / n.to_f32()) - col_r * 1.35
+    let spring = h - rad - 0.17
+    let outline: Vec<bloodshot.Point2> = [bloodshot.pt2(-half, 0.0), bloodshot.pt2(-rad, 0.0)]
+    let steps = 14u64
+    for i in 1..steps {
+        let a = PI - i.to_f32() / steps.to_f32() * PI
+        outline.push(bloodshot.pt2(cos(a) * rad, sin(a) * rad))
+    }
+    outline.push(bloodshot.pt2(rad, 0.0))
+    outline.push(bloodshot.pt2(half, 0.0))
+    outline.push(bloodshot.pt2(half, h - spring))
+    outline.push(bloodshot.pt2(-half, h - spring))
+    let web = bloodshot.Mesh3D.extrude_polygon(outline.view_of(), [], bloodshot.ExtrudeOptions { depth: 0.17 })
+    // Archivolt: a raised roll that catches the low sun.
+    let roll = bloodshot.Mesh3D {}
+    for i in 0..steps {
+        let a = i.to_f32() / steps.to_f32() * PI
+        let b = (i + 1).to_f32() / steps.to_f32() * PI
+        let q = rad + 0.028
+        roll.push_tube(v(cos(a) * q, sin(a) * q, 0.09), v(cos(b) * q, sin(b) * q, 0.09),
+            bloodshot.TubeOptions { r0: 0.02, r1: 0.02, segments: 8, cap: false })
+    }
+    for i in 0..n {
+        let a = (i.to_f32() + 0.5) / n.to_f32() * TAU
+        let turn = bloodshot.Transform3D {}.yaw(a)
+        let seat = bloodshot.Transform3D { origin: turn.vector(v(0.0, y + spring, r)), ..turn }
+        m.push_mesh(web, seat)
+        m.push_mesh(roll, seat)
+        let b = i.to_f32() / n.to_f32() * TAU
+        let turn2 = bloodshot.Transform3D {}.yaw(b)
+        let foot = bloodshot.Transform3D { origin: turn2.vector(v(0.0, y, r)), ..turn2 }
+        column(mut m, foot, spring + 0.01, col_r)
+    }
+}
+
+priv fn tower_walls() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    drum(mut m, R0 - 0.12, 0.0, H0 - 0.1)
+    drum(mut m, RI, H0 - 0.1, TOP + 0.02)
+    m
+}
+
+priv fn tower_carving() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    ring_band(mut m, 0.5, R0 + 0.16, -0.06, 0.10)
+    ring_band(mut m, 0.5, R0 + 0.08, 0.04, 0.08)
+    arcade(mut m, 15, R0 - 0.02, 0.12, H0 - 0.22, 0.062)
+    ring_band(mut m, 0.5, R0 + 0.08, H0 - 0.10, 0.10)
+    arcade(mut m, 30, R1, H0, H1 - 0.09, 0.034)
+    ring_band(mut m, 0.5, R1 + 0.10, H0 + H1 - 0.09, 0.09)
+    arcade(mut m, 30, R1, H0 + H1, H1 - 0.09, 0.034)
+    ring_band(mut m, 0.5, R1 + 0.10, TOP - 0.09, 0.09)
+    // Lozenges under the ground arches.
+    for i in 0..15u64 {
+        let a = (i.to_f32() + 0.5) / 15.0 * TAU
+        let turn = bloodshot.Transform3D {}.yaw(a)
+        let seat = bloodshot.Transform3D { origin: turn.vector(v(0.0, 1.50, R0 - 0.115)), ..turn }
+        let tilt = seat.rotated_about(turn.z, PI * 0.25)
+        m.push_beveled_box(v(0.20, 0.20, 0.05), 0.012, 1, tilt)
+        m.push_beveled_box(v(0.11, 0.11, 0.09), 0.012, 1, tilt)
+    }
+    // The fourth storey has only just been started: uneven courses and three lonely columns.
+    for i in 0..34u64 {
+        let a = i.to_f32() / 34.0 * TAU
+        let turn = bloodshot.Transform3D {}.yaw(a)
+        let courses = 1 + (rnd(i, 3) * 3.4).to_u64()
+        for c in 0..courses {
+            let y = TOP + 0.075 + c.to_f32() * 0.135
+            let seat = bloodshot.Transform3D { origin: turn.vector(v(0.0, y, RI - 0.05)), ..turn }
+            m.push_beveled_box(v(0.235, 0.125, 0.22), 0.012, 1, seat)
+        }
+    }
+    for i in 0..5u64 {
+        let turn = bloodshot.Transform3D {}.yaw(-0.35 + i.to_f32() * TAU / 30.0)
+        let foot = bloodshot.Transform3D { origin: turn.vector(v(0.0, TOP, R1)), ..turn }
+        column(mut m, foot, 0.72, 0.034)
+    }
+    m
+}
+
+/// Blocks in courses, faint grey bands, dark joints.
+priv fn marble_map(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D fails { bloodshot.Error } {
+    let n = 768u32
+    let cloud = bloodshot.fbm_tile(n, n, 3u32, 5u32, 7u32)
+    let vein = bloodshot.fbm_tile(n, n, 5u32, 5u32, 19u32)
+    let img = bloodshot.Color2D.zeros(n, n)
+    let rows = 12u32
+    let cols = 5u32
+    let rh = n / rows
+    for y in 0u32..n {
+        let row = y / rh
+        let fy = (y % rh).to_f32() / rh.to_f32()
+        let grey = if row % 4u32 == 3u32 { 0.70f32 } else { 1.0f32 }
+        let shift = if row % 2u32 == 0u32 { 0.0f32 } else { 0.5f32 }
+        for x in 0u32..n {
+            let q = x.to_f32() / n.to_f32() * cols.to_f32() + shift
+            let id = std.f32.floor(q)
+            let fx = q - id
+            let cell = (id.to_u64() % cols.to_u64()) + row.to_u64() * 17
+            let tone = 0.86 + 0.14 * rnd(cell, 5)
+            let edge = std.f32.min(std.f32.min(fy, 1.0 - fy) * 0.42, std.f32.min(fx, 1.0 - fx))
+            let joint = 0.45 + 0.55 * ui.clamp01(edge / 0.018)
+            let c = 0.82 + 0.30 * (cloud.get(x, y) - 0.5)
+            let w = 1.0 - 0.10 * ui.clamp01(1.0 - std.f32.abs(vein.get(x, y) - 0.5) * 30.0)
+            let l = c * w * tone * joint * grey
+            img.set(x, y, bloodshot.Rgba2D { r: l * 0.86, g: l * 0.80, b: l * 0.70, a: 1.0 })
+        }
+    }
+    img.upload_srgb(mut g)?
+}
+
+// ---------- scaffold ----------
+
+priv fn scaffold() -> bloodshot.Mesh3D {
+    // Plumb poles, so the lean of the marble shows against them. Right side of the tower only.
+    let m = bloodshot.Mesh3D {}
+    let pole = bloodshot.TubeOptions { r0: 0.034, r1: 0.026, segments: 8 }
+    let bar = bloodshot.TubeOptions { r0: 0.022, r1: 0.020, segments: 8 }
+    let n = 8u64
+    let a0 = 0.40f32
+    let da = 0.29f32
+    let ri = 1.97f32
+    let ro = 2.40f32
+    for i in 0..n {
+        let a = a0 + i.to_f32() * da
+        let d = v(sin(a), 0.0, cos(a))
+        let tall = 5.35 + 0.5 * rnd(i, 1)
+        let j = 0.03 * (rnd(i, 2) - 0.5)
+        m.push_tube(d.mul(ro), d.mul(ro + j).add(v(0.0, tall, 0.0)), pole)
+        m.push_tube(d.mul(ri), d.mul(ri - j).add(v(0.0, tall - 0.35, 0.0)), pole)
+        for k in 0..5u64 {
+            let y = 0.95 + k.to_f32() * 0.98
+            m.push_tube(d.mul(ri - 0.12).add(v(0.0, y, 0.0)), d.mul(ro + 0.14).add(v(0.0, y, 0.0)), bar)
+            if i + 1 < n {
+                let b = a + da
+                let e = v(sin(b), 0.0, cos(b))
+                m.push_tube(d.mul(ro + 0.03).add(v(0.0, y + 0.04, 0.0)), e.mul(ro + 0.03).add(v(0.0, y + 0.04, 0.0)), bar)
+                m.push_tube(d.mul(ro + 0.03).add(v(0.0, y + 0.42, 0.0)), e.mul(ro + 0.03).add(v(0.0, y + 0.40, 0.0)), bar)
+                // Three planks per bay, each a little out of true.
+                for q in 0..3u64 {
+                    let r = ri + 0.07 + q.to_f32() * 0.145
+                    let w = 0.03 * (rnd(i * 5 + k * 31 + q, 4) - 0.5)
+                    m.push_strut(d.mul(r + w).add(v(0.0, y + 0.045, 0.0)), e.mul(r - w).add(v(0.0, y + 0.045, 0.0)), 0.066, 0.014)
+                }
+                if (i + k) % 3 == 0 {
+                    m.push_tube(d.mul(ro + 0.05).add(v(0.0, y, 0.0)), e.mul(ro + 0.05).add(v(0.0, y + 0.95, 0.0)), bar)
+                }
+            }
+        }
+    }
+    // Ladder leaning on the first lift.
+    let a = a0 + 0.13
+    let d = v(sin(a), 0.0, cos(a))
+    let s = v(cos(a), 0.0, -sin(a)).mul(0.12)
+    let foot = d.mul(ro + 0.62)
+    let head = d.mul(ro + 0.08).add(v(0.0, 2.35, 0.0))
+    m.push_tube(foot.add(s), head.add(s), bar)
+    m.push_tube(foot.sub(s), head.sub(s), bar)
+    for i in 1..11u64 {
+        let p = foot.lerp(head, i.to_f32() / 11.0)
+        m.push_tube(p.add(s), p.sub(s), bloodshot.TubeOptions { r0: 0.013, r1: 0.013, segments: 6 })
+    }
+    m
+}
+
+/// Timber hoist on the unfinished top: mast, jib, stays.
+priv const JIB: bloodshot.V3 = bloodshot.V3 { x: -1.62, y: 1.52, z: 1.25 }
+priv fn hoist() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let beam = bloodshot.TubeOptions { r0: 0.055, r1: 0.04, segments: 10 }
+    m.push_tube(v(0.0, 0.0, 0.0), v(0.0, 1.45, 0.0), beam)
+    m.push_tube(v(0.42, 0.92, -0.32), JIB, beam)
+    m.push_tube(v(0.0, 0.35, 0.0), JIB.mul(0.55).add(v(0.0, 0.33, 0.0)), bloodshot.TubeOptions { r0: 0.03, r1: 0.03, segments: 8 })
+    for k in 0..3u64 {
+        let a = 0.6 + k.to_f32() * TAU / 3.0
+        m.push_tube(v(sin(a) * 0.55, 0.0, cos(a) * 0.55), v(0.0, 0.95, 0.0), bloodshot.TubeOptions { r0: 0.03, r1: 0.025, segments: 8 })
+    }
+    m.push_mesh(bloodshot.Mesh3D.ring(0.03, 0.10, 0.05, 0.008, 20), bloodshot.Transform3D.at(JIB.sub(v(0.0, 0.08, 0.0))).pitch(PI * 0.5))
+    m
+}
+
+// ---------- ground ----------
+
+priv fn hill(x: f32, z: f32) -> f32 {
+    let far = ui.clamp01((-z - 15.0) / 45.0)
+    let roll = 3.6 + 2.4 * sin(x * 0.085 + 1.9) + 1.5 * sin(x * 0.19 + z * 0.06) + 0.8 * sin(x * 0.041 - z * 0.11)
+    far * far * (3.0 - 2.0 * far) * roll + 0.018 * sin(x * 2.1 + 0.4) * cos(z * 1.7)
+}
+
+priv fn land(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let m = bloodshot.Mesh3D {}
+    let paint = Vec.new<bloodshot.Paint3D>()
+    let nx = 160u64
+    let nz = 200u64
+    for j in 0..(nz + 1) {
+        let t = j.to_f32() / nz.to_f32()
+        let z = 8.0 - 100.0 * t * t
+        for i in 0..(nx + 1) {
+            let s = i.to_f32() / nx.to_f32() * 2.0 - 1.0
+            let x = s * (9.0 + 60.0 * t)
+            let e = 0.05f32
+            let n = v(hill(x - e, z) - hill(x + e, z), 2.0 * e, hill(x, z - e) - hill(x, z + e)).unit()
+            m.vertex(v(x, hill(x, z), z), n, x * 0.16, z * 0.16)
+            // Grass colour away from the path, fields and olive groves on the hills.
+            let turf = ui.clamp01((std.f32.abs(x - path_x(z)) - 0.35) * 1.8) * ui.clamp01((v(x - 0.72, 0.0, z + 8.6).length() - 2.6) * 1.5)
+            let field = 0.5 + 0.5 * sin(x * 0.55 + sin(z * 0.31) * 2.0)
+            let green = v(0.44, 0.66, 0.36).lerp(v(0.95, 0.90, 0.55), field * ui.clamp01((-z - 16.0) / 10.0) * 0.7)
+            paint.push(bloodshot.Paint3D { tint: v(1.0, 1.0, 1.0).lerp(green, turf), source: v(x, 0.0, z) })
+        }
+    }
+    let w = nx + 1
+    for j in 0..nz {
+        for i in 0..nx {
+            let a = j * w + i
+            m.triangle(a, a + 1, a + w)
+            m.triangle(a + w, a + 1, a + w + 1)
+        }
+    }
+    g.painted_mesh(move m, paint.view_of())?
+}
+
+/// Distance to the worn path that runs from the camera to the tower door.
+priv fn path_x(z: f32) -> f32 { 0.62 + 0.55 * sin(z * 0.42 + 0.7) }
+
+priv fn grass(from: u64, count: u64, z0: f32, z1: f32, tall: f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for i in from..(from + count) {
+        let z = z0 + (z1 - z0) * rnd(i, 11)
+        let x = (rnd(i, 12) * 2.0 - 1.0) * (1.6 + 0.36 * (5.6 - z))
+        let off = std.f32.abs(x - path_x(z)) - 0.42 - 0.2 * rnd(i, 13)
+        let bare = v(x - 0.72, 0.0, z + 8.6).length() < 2.75
+        if off < 0.0 || bare { continue }
+        let h = tall * (0.45 + 0.75 * rnd(i, 14)) * ui.clamp01(0.35 + off * 1.6)
+        let a = rnd(i, 15) * TAU
+        let w = 0.0055 + 0.0045 * rnd(i, 16)
+        let side = v(cos(a) * w, 0.0, sin(a) * w)
+        let bend = v(-sin(a), 0.0, cos(a)).mul(h * (0.25 + 0.5 * rnd(i, 17)))
+        let root = v(x, hill(x, z) - 0.01, z)
+        let mid = root.add(v(0.0, h * 0.6, 0.0)).add(bend.mul(0.35))
+        let tip = root.add(v(0.0, h, 0.0)).add(bend)
+        let n = v(0.0, 1.0, 0.0).add(bend.mul(1.5)).unit()
+        let k = m.positions.len()
+        let u = rnd(i, 18)
+        m.vertex(root.add(side), n, u, 0.0)
+        m.vertex(root.sub(side), n, u, 0.0)
+        m.vertex(mid.add(side.mul(0.75)), n, u, 0.55)
+        m.vertex(mid.sub(side.mul(0.75)), n, u, 0.55)
+        m.vertex(tip, n, u, 1.0)
+        m.triangle(k, k + 1, k + 2)
+        m.triangle(k + 2, k + 1, k + 3)
+        m.triangle(k + 2, k + 3, k + 4)
+    }
+    m
+}
+
+priv fn daisies() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let petal = bloodshot.Mesh3D.icosphere(1.0, 1u32)
+    for i in 0..150u64 {
+        let z = 4.6 - 8.0 * rnd(i, 31)
+        let x = (rnd(i, 32) * 2.0 - 1.0) * (1.2 + 0.36 * (5.6 - z))
+        if std.f32.abs(x - path_x(z)) < 0.55 { continue }
+        let top = v(x, 0.11 + 0.07 * rnd(i, 33), z)
+        let face = bloodshot.Transform3D.at(top).yaw(rnd(i, 34) * TAU).pitch(0.5 * rnd(i, 35))
+        for k in 0..8u64 {
+            let p = face.yaw(k.to_f32() * TAU / 8.0)
+            m.push_mesh(petal, p.compose(bloodshot.Transform3D.at(v(0.0, 0.0, 0.017))).scaled(0.0055, 0.002, 0.012))
+        }
+    }
+    m
+}
+
+priv fn blade_map(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D fails { bloodshot.Error } {
+    let img = bloodshot.Color2D.zeros(64u32, 64u32)
+    for y in 0u32..64u32 {
+        let t = 1.0 - y.to_f32() / 63.0 // v = 1 is the tip
+        for x in 0u32..64u32 {
+            let u = x.to_f32() / 63.0
+            let dry = if u > 0.74 { 0.95f32 } else { 0.10f32 + 0.35 * u }
+            let k = 0.35 + 0.65 * t
+            img.set(x, y, bloodshot.Rgba2D { r: k * (0.20 + 0.36 * dry), g: k * (0.33 + 0.10 * dry), b: k * (0.07 + 0.08 * dry), a: 1.0 })
+        }
+    }
+    img.upload_srgb(mut g)?
+}
+
+priv fn soil_map(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D fails { bloodshot.Error } {
+    let n = 512u32
+    let big = bloodshot.fbm_tile(n, n, 4u32, 6u32, 41u32)
+    let fine = bloodshot.fbm_tile(n, n, 24u32, 4u32, 77u32)
+    let img = bloodshot.Color2D.zeros(n, n)
+    for y in 0u32..n {
+        for x in 0u32..n {
+            let k = 0.75 + 0.7 * (big.get(x, y) - 0.5) + 0.7 * (fine.get(x, y) - 0.5)
+            img.set(x, y, bloodshot.Rgba2D { r: 0.47 * k, g: 0.345 * k, b: 0.205 * k, a: 1.0 })
+        }
+    }
+    img.upload_srgb(mut g)?
+}
+
+priv fn cypress(seed: u64) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let leaf = bloodshot.Mesh3D.icosphere(1.0, 1u32)
+    for i in 0..260u64 {
+        let t = i.to_f32() / 260.0
+        let r = 0.44 * std.f32.pow(sin(PI * std.f32.pow(0.04 + 0.95 * t, 0.62)), 0.8)
+        let a = i.to_f32() * 2.39996 + seed.to_f32()
+        let k = 0.10 + 0.09 * rnd(i, seed)
+        let p = v(sin(a) * r * 0.8, 0.25 + 3.9 * t, cos(a) * r * 0.8)
+        m.push_mesh(leaf, bloodshot.Transform3D.at(p).scaled(k, k * 2.4, k))
+    }
+    m
+}
+
+priv fn house() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(v(-0.6, 0.0, -0.4), v(0.6, 1.0, 0.4), 1.0)
+    m
+}
+priv fn roof() -> bloodshot.Mesh3D {
+    let gable: Vec<bloodshot.Point2> = [bloodshot.pt2(-0.50, 0.97), bloodshot.pt2(0.50, 0.97), bloodshot.pt2(0.0, 1.28)]
+    let m = bloodshot.Mesh3D {}
+    let part = bloodshot.Mesh3D.extrude_polygon(gable.view_of(), [], bloodshot.ExtrudeOptions { depth: 1.32 })
+    m.push_mesh(part, bloodshot.Transform3D {}.yaw(PI * 0.5))
+    m
+}
+
+/// Cut blocks waiting for the masons.
+priv fn blocks() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let put: Vec<(f32, f32, f32, f32)> = [
+        (1.42, 0.17, -1.9, 0.30), (2.00, 0.17, -2.2, -0.2), (1.66, 0.50, -2.05, 0.12), (1.86, 0.17, -1.4, 0.9)
+    ]
+    for q in put {
+        m.push_beveled_box(v(0.52, 0.33, 0.38), 0.022, 2, bloodshot.Transform3D.at(v(q.0, q.1, q.2)).yaw(q.3))
+    }
+    m
+}
+
+// ---------- the monkey ----------
+
+priv fn ball(c: bloodshot.V3, r: f32) -> bloodshot.SdfOp3D { bloodshot.SdfOp3D.Sphere { center: c, radius: r } }
+priv fn limb(a: bloodshot.V3, b: bloodshot.V3, r: f32) -> bloodshot.SdfOp3D { bloodshot.SdfOp3D.Capsule { a, b, radius: r } }
+priv fn melt(k: f32) -> bloodshot.SdfOp3D { bloodshot.SdfOp3D.SmoothUnion { k } }
+
+priv const NECK: bloodshot.V3 = bloodshot.V3 { x: 0.0, y: 0.60, z: 0.0 }
+priv const HAND_R: bloodshot.V3 = bloodshot.V3 { x: 0.30, y: 0.56, z: 0.31 }
+priv const HAND_L: bloodshot.V3 = bloodshot.V3 { x: -0.33, y: 0.26, z: 0.08 }
+
+priv fn body(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let ops: Vec<bloodshot.SdfOp3D> = [
+        limb(v(0.0, 0.27, 0.0), v(0.0, 0.50, 0.0), 0.185), ball(v(0.0, 0.26, 0.015), 0.225), melt(0.08)
+        limb(v(0.11, 0.17, 0.02), v(0.13, 0.05, 0.06), 0.075), melt(0.05)
+        limb(v(-0.11, 0.17, 0.02), v(-0.13, 0.05, 0.06), 0.075), melt(0.05)
+        limb(v(0.16, 0.50, 0.02), v(0.31, 0.42, 0.14), 0.058), melt(0.05)
+        limb(v(0.31, 0.42, 0.14), HAND_R, 0.052), melt(0.02)
+        limb(v(-0.16, 0.50, 0.0), v(-0.30, 0.38, -0.01), 0.058), melt(0.05)
+        limb(v(-0.30, 0.38, -0.01), HAND_L, 0.052), melt(0.02)
+    ]
+    g.add(bloodshot.sdf_mesh(ops.view_of(), bloodshot.SdfGrid3D {
+        min: v(-0.5, -0.08, -0.32), max: v(0.5, 0.78, 0.48), nx: 100u32, ny: 86u32, nz: 80u32
+    })?)
+}
+
+/// Peach parts that belong to the body: hands, feet, belly.
+priv fn paws(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let ops: Vec<bloodshot.SdfOp3D> = [
+        limb(v(0.135, 0.045, 0.06), v(0.15, 0.045, 0.17), 0.066), limb(v(-0.135, 0.045, 0.06), v(-0.15, 0.045, 0.17), 0.066), .Union
+        ball(HAND_R, 0.070), .Union, ball(HAND_L, 0.070), .Union
+        limb(HAND_R, HAND_R.add(v(-0.055, 0.055, 0.02)), 0.026), melt(0.02)
+        limb(HAND_L, HAND_L.add(v(0.06, -0.02, 0.05)), 0.026), melt(0.02)
+        ball(v(0.0, 0.29, 0.075), 0.178), .Union
+    ]
+    g.add(bloodshot.sdf_mesh(ops.view_of(), bloodshot.SdfGrid3D {
+        min: v(-0.5, -0.08, -0.2), max: v(0.5, 0.78, 0.48), nx: 100u32, ny: 86u32, nz: 68u32
+    })?)
+}
+
+/// Head origin is the middle of the skull. +Z is the face.
+priv fn skull(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let ops: Vec<bloodshot.SdfOp3D> = [
+        ball(v(0.0, 0.03, 0.0), 0.30), ball(v(0.10, -0.06, 0.03), 0.25), melt(0.1), ball(v(-0.10, -0.06, 0.03), 0.25), melt(0.1)
+        // Ears, a cuff each, then a tuft.
+        limb(v(0.36, 0.03, -0.03), v(0.38, 0.05, -0.03), 0.115), melt(0.05)
+        limb(v(-0.36, 0.03, -0.03), v(-0.38, 0.05, -0.03), 0.115), melt(0.05)
+        limb(v(0.0, 0.30, 0.03), v(0.02, 0.345, 0.09), 0.036), melt(0.04)
+        limb(v(-0.02, 0.31, -0.01), v(-0.03, 0.365, 0.045), 0.032), melt(0.04)
+    ]
+    g.add(bloodshot.sdf_mesh(ops.view_of(), bloodshot.SdfGrid3D {
+        min: v(-0.56, -0.38, -0.36), max: v(0.56, 0.48, 0.36), nx: 112u32, ny: 86u32, nz: 72u32
+    })?)
+}
+
+priv fn mask(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let ops: Vec<bloodshot.SdfOp3D> = [
+        ball(v(0.095, 0.045, 0.155), 0.155), ball(v(-0.095, 0.045, 0.155), 0.155), melt(0.03)
+        limb(v(0.075, -0.105, 0.20), v(-0.075, -0.105, 0.20), 0.135), melt(0.06)
+        // Ear cups.
+        ball(v(0.392, 0.045, 0.0), 0.096), .Union, ball(v(-0.392, 0.045, 0.0), 0.096), .Union
+    ]
+    g.add(bloodshot.sdf_mesh(ops.view_of(), bloodshot.SdfGrid3D {
+        min: v(-0.52, -0.32, -0.08), max: v(0.52, 0.28, 0.40), nx: 120u32, ny: 70u32, nz: 56u32
+    })?)
+}
+
+/// Mouth, brows: thin dark strokes sitting on the mask.
+priv fn ink() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let line = bloodshot.TubeOptions { r0: 0.0085, r1: 0.0085, segments: 8 }
+    let last = v(-0.075, -0.125, 0.0)
+    for i in 0..9u64 {
+        let t = i.to_f32() / 8.0 * 2.0 - 1.0
+        let x = t * 0.075
+        let y = -0.158 + 0.030 * t * t
+        let p = v(x, y, 0.20 + std.f32.sqrt(0.0182 - (y + 0.105) * (y + 0.105)) - 0.002)
+        if i > 0 { m.push_tube(last, p, line) }
+        last = p
+    }
+    // Brows follow the skull; the near one is lifted.
+    for s in [-1.0f32, 1.0f32] {
+        let prev = v(0.0, 0.0, 0.0)
+        for i in 0..6u64 {
+            let q = i.to_f32() / 5.0
+            let x = s * (0.055 + 0.095 * q)
+            let y = 0.205 + 0.022 * sin(q * PI) + s * 0.010
+            let r = std.f32.sqrt(std.f32.max(0.0001, 0.0915 - x * x - (y - 0.03) * (y - 0.03)))
+            let p = v(x, y, r)
+            if i > 0 { m.push_tube(prev, p, bloodshot.TubeOptions { r0: 0.013, r1: 0.013, segments: 8 }) }
+            prev = p
+        }
+    }
+    m
+}
+
+priv fn tail() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let k: Vec<bloodshot.Sweep3D> = Vec.with_capacity<bloodshot.Sweep3D>(24)
+    for i in 0..24u64 {
+        let t = i.to_f32() / 23.0
+        // Out from the back, up, then a curl.
+        let c = ui.clamp01((t - 0.35) / 0.65)
+        let a = -PI * 0.5 + c * 5.6
+        let r = 0.17 - 0.09 * c
+        let lift = v(-0.03 - 0.10 * t, 0.15 + 0.62 * t / 0.35 * 0.22, -0.16 - 0.22 * sin(ui.clamp01(t / 0.35) * PI * 0.5))
+        let hub = v(-0.13, 0.286 + 0.17, -0.38)
+        let q = if t < 0.35 { lift } else { hub.add(v(-0.10 * c, r * sin(a), -r * cos(a))) }
+        let w = 0.040 - 0.008 * t
+        k.push(bloodshot.section3d(q, w, w))
+    }
+    m.sweep(k.view_of(), v(1.0, 0.0, 0.0), 12, 6)
+    m
+}
+
+/// Scarf wrap; the hanging ends are a second mesh so they can sway.
+priv fn wrap() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_mesh(bloodshot.mesh_torus(0.165, 0.064, 56, 20), bloodshot.Transform3D.at(v(0.0, 0.575, 0.01)).pitch(0.12))
+    m.push_mesh(bloodshot.mesh_torus(0.150, 0.056, 56, 20), bloodshot.Transform3D.at(v(0.0, 0.635, 0.0)).pitch(-0.14))
+    m.push_mesh(bloodshot.Mesh3D.sphere(0.070, 2), bloodshot.Transform3D.at(v(-0.10, 0.57, 0.185)).scaled(1.0, 0.95, 0.75))
+    m
+}
+
+priv fn scarf_end(len: f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let k: Vec<bloodshot.Sweep3D> = [
+        bloodshot.section3d(v(0.0, 0.0, 0.0), 0.045, 0.024), bloodshot.section3d(v(0.004, -len * 0.33, 0.03), 0.066, 0.018)
+        bloodshot.section3d(v(-0.012, -len * 0.66, 0.02), 0.070, 0.017), bloodshot.section3d(v(0.0, -len, 0.045), 0.074, 0.016)
+    ]
+    m.sweep(k.view_of(), v(1.0, 0.0, 0.0), 14, 8)
+    for i in 0..6u64 {
+        let x = -0.060 + i.to_f32() * 0.024
+        m.push_tube(v(x, -len + 0.005, 0.045), v(x * 1.12, -len - 0.055, 0.055), bloodshot.TubeOptions { r0: 0.009, r1: 0.011, segments: 6 })
+    }
+    m
+}
+
+/// Sticky note with a free corner that curls, front face +Z.
+priv fn note() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let n = 16u64
+    for j in 0..(n + 1) {
+        for i in 0..(n + 1) {
+            let u = i.to_f32() / n.to_f32()
+            let w = j.to_f32() / n.to_f32()
+            let c = ui.clamp01(u * 0.6 + w * 0.8 - 0.55)
+            m.vertex(v((u - 0.5) * 0.30, (w - 0.5) * 0.30, 0.16 * c * c), v(-0.25 * c, -0.3 * c, 1.0).unit(), u, w)
+        }
+    }
+    let q = n + 1
+    for j in 0..n {
+        for i in 0..n {
+            let a = j * q + i
+            m.triangle(a, a + 1, a + q)
+            m.triangle(a + q, a + 1, a + q + 1)
+        }
+    }
+    m
+}
+
+/// The plan on the note: a perfectly straight tower and a tick.
+priv fn note_map(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D fails { bloodshot.Error } {
+    let img = bloodshot.Color2D.fill(256u32, 256u32, bloodshot.Rgba2D { r: 1.0, g: 0.78, b: 0.06, a: 1.0 })
+    let pen = bloodshot.Rgba2D { r: 0.05, g: 0.045, b: 0.09, a: 1.0 }
+    let p: fn(f32, f32) -> bloodshot.Point2 = { x, y => bloodshot.pt2(x, y) }
+    img.draw_line(p(92.0, 215.0), p(92.0, 60.0), 7.0, pen)
+    img.draw_line(p(164.0, 215.0), p(164.0, 60.0), 7.0, pen)
+    img.draw_line(p(66.0, 216.0), p(190.0, 216.0), 7.0, pen)
+    for y in [62.0f32, 112.0f32, 162.0f32] {
+        img.draw_line(p(82.0, y), p(174.0, y), 6.0, pen)
+        img.draw_line(p(116.0, y + 14.0), p(116.0, y + 42.0), 5.0, pen)
+        img.draw_line(p(140.0, y + 14.0), p(140.0, y + 42.0), 5.0, pen)
+    }
+    img.upload_srgb(mut g)?
+}
+
+// ---------- film ----------
+
+@derive(Copy)
+pub struct Yard {
+    priv walls: bloodshot.MeshId, priv carving: bloodshot.MeshId, priv poles: bloodshot.MeshId, priv hoist: bloodshot.MeshId
+    priv land: bloodshot.MeshId, priv grass: bloodshot.MeshId, priv daisies: bloodshot.MeshId, priv tree: bloodshot.MeshId, priv blocks: bloodshot.MeshId
+    priv body: bloodshot.MeshId, priv paws: bloodshot.MeshId, priv skull: bloodshot.MeshId, priv mask: bloodshot.MeshId
+    priv ink: bloodshot.MeshId, priv tail: bloodshot.MeshId, priv wrap: bloodshot.MeshId, priv end_a: bloodshot.MeshId
+    priv end_b: bloodshot.MeshId, priv note: bloodshot.MeshId, priv ball: bloodshot.MeshId, priv unit: bloodshot.MeshId
+    priv house: bloodshot.MeshId, priv roof: bloodshot.MeshId
+    priv rope: bloodshot.MeshId, priv card: bloodshot.MeshId
+    priv marble: bloodshot.Map3D, priv soil: bloodshot.Map3D, priv blade: bloodshot.Map3D, priv plan: bloodshot.Map3D
+    priv sky: bloodshot.Map3D
+}
+
+priv const TOWER_AT: bloodshot.V3 = bloodshot.V3 { x: 0.72, y: 0.0, z: -8.6 }
+priv const LEAN: f32 = 0.075
+priv const MONKEY_AT: bloodshot.V3 = bloodshot.V3 { x: -0.40, y: 0.0, z: 1.55 }
+
+priv fn camera(t: f32) -> bloodshot.Camera3D {
+    let u = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.3, y1: 0.0, x2: 0.3, y2: 1.0 }, ui.clamp01(t / 3.0))
+    let eye = v(0.10 - 0.16 * u, 0.86 - 0.10 * u, 6.75 - 0.35 * u)
+    let aim = eye.add(v(0.0, 0.152 + 0.02 * u, -1.0))
+    let focus = eye.z - MONKEY_AT.z - 0.25
+    bloodshot.Camera3D.photograph(eye, aim, focus, 0.036, 0.047, 0.0).f_stop(0.036, 2.6)
+}
+
+priv fn expose(r: Yard, mut s: bloodshot.Scene3D, open: bloodshot.Camera3D, close: bloodshot.Camera3D, t: f32) {
+    let to_sun = v(0.88, 0.40, 0.40).unit()
+    s.begin_shutter(open, close, bloodshot.Trace3D {
+        spp: 128u32, bounces: 5u32, denoise_passes: 3u32, coverage_filter: 0.6, exposure: 1.0
+        hdri: bloodshot.Environment3D { image: r.sky, linear_filter: true, strength: 0.70 }
+        fog: bloodshot.Fog { density: 0.008, start_m: 14.0, color: v(0.80, 0.60, 0.46), max_opacity: 0.7 }
+    })
+    s.directional(r.card, to_sun.mul(-1.0), 0.6, v(11.2, 6.6, 2.9))
+    let id = bloodshot.Transform3D {}
+    let stone = bloodshot.Material3D {
+        albedo: v(0.70, 0.635, 0.53), roughness: 0.62
+        weather: bloodshot.Weathering { mottle: 0.15, micro_bump: 0.12, scale: 7.0, ao_strength: 0.5, ao_radius: 0.18 }
+    }
+    let wood = bloodshot.Material3D {
+        albedo: v(0.33, 0.185, 0.085), roughness: 0.75, weather: bloodshot.Weathering { mottle: 0.6, scale: 6.0 }
+    }
+    // Land.
+    s.instance(r.land, id, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: r.soil, roughness: 0.95 })
+    s.instance(r.grass, id, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: r.blade, roughness: 0.6, diffuse_transmission: 0.35 })
+    s.instance(r.daisies, id, bloodshot.Material3D { albedo: v(0.85, 0.83, 0.76), roughness: 0.7, diffuse_transmission: 0.3 })
+    for i in 0..18u64 {
+        let z = -21.0 - 17.0 * rnd(i, 21)
+        let x = if i < 13 { -8.6 + i.to_f32() * 0.5 + 0.5 * rnd(i, 22) } else { 6.5 + (i - 13).to_f32() * 0.9 }
+        let k = 0.42 + 0.42 * rnd(i, 23)
+        s.instance(r.tree, bloodshot.Transform3D.at(v(x, hill(x, z) - 0.2, z)).yaw(i.to_f32()).scaled(k, k, k),
+            bloodshot.Material3D { albedo: v(0.045, 0.075, 0.028), roughness: 0.9 })
+    }
+    s.instance(r.blocks, id, stone)
+    // A little of the town on the slope behind.
+    for i in 0..9u64 {
+        let z = -25.0 - 9.0 * rnd(i, 41)
+        let x = -7.6 + i.to_f32() * 0.62 + 0.3 * rnd(i, 42)
+        let k = 0.8 + 0.5 * rnd(i, 43)
+        let at = bloodshot.Transform3D.at(v(x, hill(x, z) - 0.15, z)).yaw(1.3 * rnd(i, 44) - 0.4).scaled(k, k * (0.8 + 0.7 * rnd(i, 45)), k)
+        s.instance(r.house, at, bloodshot.Material3D { albedo: v(0.62, 0.45, 0.29), roughness: 0.9 })
+        s.instance(r.roof, at, bloodshot.Material3D { albedo: v(0.40, 0.13, 0.055), roughness: 0.9 })
+    }
+    // Tower leans to the left, scaffold stands plumb.
+    let lean = bloodshot.Transform3D.at(TOWER_AT).rotated_about(v(0.0, 0.0, 1.0), LEAN)
+    s.instance(r.walls, lean, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: r.marble, roughness: 0.6
+        weather: bloodshot.Weathering { mottle: 0.10, scale: 1.4 } })
+    s.instance(r.carving, lean, stone)
+    s.instance(r.poles, bloodshot.Transform3D.at(TOWER_AT), wood)
+    let deck = lean.compose(bloodshot.Transform3D.at(v(0.0, TOP, 0.0)))
+    s.instance(r.hoist, deck, wood)
+    let hook = deck.point(JIB).sub(v(0.0, 0.1, 0.0))
+    let swing = bloodshot.Transform3D.at(hook).rotated_about(v(0.0, 0.0, 1.0), 0.07 * sin(t * 2.2 + 0.4))
+    s.instance(r.rope, swing.compose(bloodshot.Transform3D.at(v(0.0, -0.75, 0.0))).scaled(1.0, 1.5, 1.0), wood)
+    s.instance(r.unit, swing.compose(bloodshot.Transform3D.at(v(0.0, -1.62, 0.0)).yaw(0.5)), stone)
+
+    // Monkey.
+    let felt = bloodshot.Material3D { albedo: v(0.235, 0.098, 0.042), roughness: 0.85, fuzz_weight: 0.5, fuzz_color: v(0.9, 0.55, 0.32), fuzz_roughness: 0.5
+        weather: bloodshot.Weathering { micro_bump: 0.22, scale: 70.0 } }
+    let peach = bloodshot.Material3D { albedo: v(0.80, 0.50, 0.30), roughness: 0.8, fuzz_weight: 0.25, fuzz_color: v(1.0, 0.8, 0.6), fuzz_roughness: 0.5
+        weather: bloodshot.Weathering { micro_bump: 0.2, scale: 60.0 } }
+    let red = bloodshot.Material3D { albedo: v(0.42, 0.005, 0.007), roughness: 0.8, grain: .Knit, texture_strength: 0.8, texture_scale: 14.0
+        fuzz_weight: 0.05, fuzz_color: v(0.8, 0.05, 0.04) }
+    let jet = bloodshot.Material3D { albedo: v(0.008, 0.006, 0.006), roughness: 0.12, clearcoat: 1.0, coat_roughness: 0.03 }
+    let breath = 1.0 + 0.008 * sin(t * 3.4)
+    let me = bloodshot.Transform3D.at(MONKEY_AT).yaw(1.02).scaled(1.0, breath, 1.0)
+    s.instance(r.body, me, felt)
+    s.instance(r.paws, me, peach)
+    s.instance(r.tail, me, felt)
+    s.instance(r.wrap, me, red)
+    let sway = 0.10 * sin(t * 2.6) + 0.05 * sin(t * 4.3)
+    let knot = me.compose(bloodshot.Transform3D.at(v(-0.10, 0.56, 0.215)))
+    s.instance(r.end_a, knot.pitch(-0.12 + sway * 0.6).rotated_about(me.z, 0.10 + sway), red)
+    s.instance(r.end_b, knot.pitch(-0.06 + sway * 0.4).rotated_about(me.z, -0.42 + sway * 0.8), red)
+    // Head: looks up, with a small doubtful tilt that arrives late.
+    let tilt = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.3, y1: 0.0, x2: 0.2, y2: 1.0 }, ui.clamp01((t - 0.7) / 0.7))
+    let head = me.compose(bloodshot.Transform3D.at(NECK.add(v(0.0, 0.33, 0.02))).yaw(-0.10).pitch(-0.40))
+        .rotated_about(me.z, -0.05 + 0.20 * tilt)
+    s.instance(r.skull, head, felt)
+    s.instance(r.mask, head, peach)
+    s.instance(r.ink, head, jet)
+    let blink = 1.0 - 0.92 * std.f32.max(0.0, 1.0 - std.f32.abs(t - 2.15) / 0.07)
+    for k in [-1.0f32, 1.0f32] {
+        let eye = head.compose(bloodshot.Transform3D.at(v(k * 0.098, 0.062, 0.283)))
+        s.instance(r.ball, eye.scaled(0.052, 0.069 * blink, 0.037), jet)
+        s.instance(r.ball, eye.compose(bloodshot.Transform3D.at(v(0.016, 0.026, 0.030))).scaled(0.013, 0.014 * blink, 0.007),
+            bloodshot.Material3D { albedo: v(0.9, 0.9, 0.9), emission: v(1.6, 1.5, 1.3) })
+    }
+    for k in [-1.0f32, 1.0f32] {
+        s.instance(r.ball, head.compose(bloodshot.Transform3D.at(v(k * 0.158, -0.052, 0.283)).yaw(k * 0.6)).scaled(0.036, 0.024, 0.016),
+            bloodshot.Material3D { albedo: v(0.80, 0.24, 0.17), roughness: 0.9 })
+    }
+    s.instance(r.ball, head.compose(bloodshot.Transform3D.at(v(0.0, -0.050, 0.330))).scaled(0.036, 0.024, 0.022), jet)
+    // The note, pinched between finger and thumb, turned so we can read it.
+    let grip = me.compose(bloodshot.Transform3D.at(HAND_R.add(v(-0.02, 0.17, 0.05))))
+    let sheet = bloodshot.Transform3D.at(grip.origin).yaw(0.42 + 0.05 * sway).pitch(-0.10).rotated_about(v(0.0, 0.0, 1.0), -0.10 + 0.1 * sway)
+    s.instance(r.note, sheet, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: r.plan, roughness: 0.8, diffuse_transmission: 0.25 })
+}
+
+impl bloodshot.Painter for Yard {
+    fn draw(r: Yard, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("yard", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            expose(r, mut stage.scene3d, camera(t), camera(t + stage.shutter_s), t)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.13, bloom_threshold: 1.6, bloom_intensity: 0.05, bloom_radius_px: 22.0, vignette: 0.14
+            })
+        }
+    }
+}
+
+pub fn pisa_scene() -> bloodshot.Scene<Yard> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let sky = bloodshot.bake_physical_sky(4096u32, 2048u32, bloodshot.PhysicalSkyOptions {
+        sun_elevation_deg: 20.0, sun_azimuth_deg: 68.0, turbidity: 3.0
+        clouds: bloodshot.CloudLayerOptions { coverage: 0.33, density: 0.42, scale: 1.5, cirrus: 0.3, detail_octaves: 6u32, seed: 11u32 }
+    })
+    let rig = Yard {
+        walls: g.add(tower_walls()), carving: g.add(tower_carving()), poles: g.add(scaffold()), hoist: g.add(hoist())
+        land: land(mut g)?, grass: g.add(grass(0, 190000, 5.4, -20.0, 0.15)), daisies: g.add(daisies()), tree: g.add(cypress(5)), blocks: g.add(blocks())
+        house: g.add(house()), roof: g.add(roof())
+        body: body(mut g)?, paws: paws(mut g)?, skull: skull(mut g)?, mask: mask(mut g)?
+        ink: g.add(ink()), tail: g.add(tail()), wrap: g.add(wrap()), end_a: g.add(scarf_end(0.34)), end_b: g.add(scarf_end(0.25))
+        note: g.add(note()), ball: g.add(bloodshot.Mesh3D.sphere(1.0, 2))
+        unit: g.add(bloodshot.Mesh3D.slab_segs(v(0.36, 0.24, 0.26), 0.015, 2)), rope: g.add(bloodshot.Mesh3D.cylinder(0.012, 1.0, 8, true))
+        card: g.add(bloodshot.Mesh3D.panel())
+        marble: marble_map(mut g)?, soil: soil_map(mut g)?, blade: blade_map(mut g)?, plan: note_map(mut g)?
+        sky: sky.upload_env_hdr(mut g)?
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Look up")
+    seq.seek(bloodshot.ms(1400))
+    let _ = seq.beat("Doubt")
+    seq.seek(bloodshot.ms(3000))
+    bloodshot.Scene<Yard> {
+        title: "Pisa", duration_ns: bloodshot.ms(3000), rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(1080u32), height_px: bloodshot.EvenPx(1920u32), deep: true, ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let film = try { pisa_scene()? } catch { e => { std.sys.Stdio.eprintln("Pisa: ${e.detail}"); return 1u8 } }
+        bloodshot.run_cli(film)
+    }
+}
