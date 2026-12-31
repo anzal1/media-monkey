@@ -234,7 +234,7 @@ async function askApi({ label, prompt, system, schema, search, maxTokens, effort
 
 function claude(args, input, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn('claude', args, { env, cwd: os.tmpdir(), timeout: 600_000 });
+    const child = spawn('claude', args, { env, cwd: os.tmpdir(), timeout: Number(process.env.CLI_TIMEOUT || 600_000) });
     let out = '';
     let err = '';
     child.stdout.on('data', (d) => { out += d; });
