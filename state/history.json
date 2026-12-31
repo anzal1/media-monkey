@@ -2228,5 +2228,15 @@
     "ytVideoId": "_CrynVXpf-M",
     "at": "2026-12-30T07:24:20Z",
     "publishedAt": "2026-12-30T07:24:20Z"
+  },
+  {
+    "slug": "last-seat",
+    "topic": "two people buy the last concert seat in the same second (race condition and row locks)",
+    "hook": "ONE SEAT. TWO TICKETS.",
+    "source": "world",
+    "lang": "en",
+    "ytVideoId": "gD3w2bgA5ps",
+    "at": "2026-12-31T07:30:00.000Z",
+    "publishedAt": "2026-12-31T07:30:00.000Z"
   }
 ]

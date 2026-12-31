@@ -1,11 +1,5 @@
 [
   {
-    "slug": "last-seat",
-    "topic": "two people buy the last concert seat in the same second (race condition and row locks)",
-    "hook": "ONE SEAT. TWO TICKETS.",
-    "added": "2026-12-30"
-  },
-  {
     "slug": "load-shedding",
     "topic": "the queue is long but the shop says yes to everyone (backpressure, load shedding)",
     "hook": "ONE LATTE. 40 MINUTES.",
