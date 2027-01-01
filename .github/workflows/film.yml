@@ -10,6 +10,10 @@ on:
     inputs:
       idea:
         description: "An idea of our own (empty: Claude finds one)"
+      lane:
+        description: "Kind of film (empty: whichever is due)"
+        type: choice
+        options: ["", tech, maths, habit, mind, machine]
       resume_run:
         description: "Carry on with the film an earlier run did not finish (its run id)"
   push:
@@ -41,6 +45,7 @@ jobs:
       ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
       ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ github.workspace }}/../github-identity
       IDEA: ${{ inputs.idea }}
+      LANE: ${{ inputs.lane }}
       LOOK: drawn
       MANY: 4
     steps:
@@ -86,6 +91,7 @@ jobs:
         if: steps.money.outputs.go
         timeout-minutes: 120
         run: |
+          export LANE="${LANE:-$([ "${{ github.event_name }}" != push ] || jq -r '.lane // ""' factory/invent/film-request.json)}"
           [ -f work/story.json ] || node factory/invent/story.mjs work ${IDEA:+"$IDEA"}
           SLUG=$(jq -r .slug work/story.json); echo "slug=$SLUG" >> "$GITHUB_OUTPUT"; echo "SLUG=$SLUG" >> "$GITHUB_ENV"
       - name: Voice

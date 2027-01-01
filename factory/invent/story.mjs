@@ -42,7 +42,7 @@ const PAUSE = (n) => Array.from({ length: n }, (_, i) => (i === n - 1 ? 1.3 : i 
 export async function write(idea, { log = console.log } = {}) {
   const past = [...readHistory(), ...readQueue()], taken = new Set(past.map((h) => h.slug)), looks = past.filter((h) => h.look).slice(-20).map((h) => h.look);
   const used = past.map((h) => h.topic).filter(Boolean).slice(-150);
-  const lane = nextLane(past);
+  const lane = LANES[process.env.LANE] ? process.env.LANE : nextLane(past);
   const first = (idea ? `Write the film: ${idea}` : `This one is about ${LANES[lane]}.\n\nFind the idea yourself. Think of ten, each resting on facts you are sure of. Drop the ones everyone has already seen a video about, and the ones that are merely interesting. Write the one whose first line would stop a stranger, and that they would send to somebody without adding a word.`) +
     `\n\nAlready made, so find something else:\n${used.map((t) => `- ${t}`).join('\n') || '- nothing yet'}\n\nLooks already used, so invent one that could not be mistaken for any of them (another medium, period, palette, hero and music):\n${looks.map((l) => `- ${l}`).join('\n') || '- none yet'}` +
     '\n\n`music` is the little band under the voice: a pompous march, a squeezebox waltz, sneaking noir jazz, a music box, a lazy bossa or an arcade machine. Take the one that makes the look funnier.\n\nGive `topic` (the idea in one plain line), `slug`, `hook` (the words on screen for two seconds, 24 characters at most, capitals), `title` (60 at most), `caption` for the post (180 to 900 characters, short paragraphs with blank lines, ' +
