@@ -1,6 +1,6 @@
 /*
  * post-state.mjs: which finished film goes out next, and what has already been posted.
- *   next   <queue.json> <history.json> [day]       prints slug=, ig=yes|no, yt=yes|no and why=
+ *   next   <queue.json> <history.json> [day]       prints slug=, ig=yes|no, yt=yes|no, slot= and why=
  *   add    <queue.json> <post.json>                puts a finished film at the end of the queue
  *   record <queue.json> <history.json> <post.json> k=v [...]   saves the post ids, takes the film off the queue
  *   stale  <history.json>                          prints films posted over 3 days ago, their files can go
@@ -8,25 +8,26 @@
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { nextSlot } from '../slot.mjs';
 
 const DAY = 864e5;
 export const readQueue = (f = process.env.MEDIAMONKEY_QUEUE) => (f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []);
 const whole = (h) => Boolean(h.igMediaId && h.ytVideoId);
 
-/** One film a day. A film that reached only one of the two places today is finished first. */
+/** The oldest film goes to the next free slot. A film that reached only one of the two places is finished first. */
 export function nextPost(queue, history, now = new Date()) {
-  const day = now.toISOString().slice(0, 10);
-  const today = history.filter((h) => h.source === 'world' && (h.publishedAt || '').startsWith(day));
-  const half = today.find((h) => !whole(h));
-  if (!half && today.length) return { slug: '', ig: 'no', yt: 'no', why: 'already posted today' };
-  const slug = half?.slug || queue.find((q) => !history.some((h) => h.slug === q.slug && (h.igMediaId || h.ytVideoId)))?.slug || '';
-  return { slug, ig: half?.igMediaId ? 'yes' : 'no', yt: half?.ytVideoId ? 'yes' : 'no', why: half ? 'finishing today' : slug ? 'next in the queue' : 'the queue is empty' };
+  const half = history.find((h) => h.source === 'world' && !whole(h) && now - new Date(h.publishedAt) < DAY);
+  if (half) return { slug: half.slug, ig: half.igMediaId ? 'yes' : 'no', yt: half.ytVideoId ? 'yes' : 'no', slot: new Date(half.publishedAt).toISOString(), why: 'finishing' };
+  const { slot, early } = nextSlot(history, now), none = { slug: '', ig: 'no', yt: 'no', slot: slot.toISOString() };
+  const slug = queue.find((q) => !history.some((h) => h.slug === q.slug && (h.igMediaId || h.ytVideoId)))?.slug || '';
+  if (!slug) return { ...none, why: 'the queue is empty' };
+  return early ? { ...none, why: 'too early for the next slot' } : { ...none, slug, why: 'next in the queue' };
 }
 
 export function record(history, post, ids) {
   const seen = Object.fromEntries(Object.entries(ids).filter(([, v]) => v));
   const old = history.find((h) => h.slug === post.slug);
-  const entry = { slug: post.slug, topic: post.topic, hook: post.hook, source: 'world', lang: 'en', ...old, ...seen };
+  const entry = { slug: post.slug, topic: post.topic, hook: post.hook, source: 'world', lang: 'en', ...(post.look ? { look: post.look } : {}), ...old, ...seen };
   return old ? history.map((h) => (h === old ? entry : h)) : [...history, entry];
 }
 
@@ -43,8 +44,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (cmd === 'next') {
     console.log(Object.entries(nextPost(readQueue(a), read(b), c ? new Date(c) : undefined)).map(([k, v]) => `${k}=${v}`).join('\n'));
   } else if (cmd === 'add') {
-    const { slug, topic, hook } = read(b);
-    write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, added: new Date().toISOString().slice(0, 10) }]);
+    const { slug, topic, hook, look } = read(b);
+    write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, ...(look ? { look } : {}), added: new Date().toISOString().slice(0, 10) }]);
   } else if (cmd === 'record') {
     const post = read(c), ids = Object.fromEntries(pairs.map((p) => p.split(/=(.*)/s).slice(0, 2)));
     write(b, record(read(b), post, ids));

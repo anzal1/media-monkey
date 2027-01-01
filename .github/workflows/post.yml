@@ -1,13 +1,12 @@
 name: Post the next film
 
-# Once a day: takes the oldest film from the queue and posts it at 13:00 in India, to Instagram and YouTube.
+# Three times a day, at 09:00, 13:00 and 20:00 in India: the oldest film in the queue, to Instagram and YouTube.
 # A push to revive that touches post-request.json is a rehearsal: it checks everything and posts nothing.
 on:
   schedule:
-    # GitHub starts these up to eight hours late. The first to arrive waits for 13:00 in India, the rest find the day done.
-    - cron: "17 0 * * *"
-    - cron: "17 2 * * *"
-    - cron: "17 4 * * *"
+    # GitHub starts these anything up to eight hours late, so there are many tries: each takes the next free slot and waits for it.
+    - cron: "17 */2 * * *"
+    - cron: "47 15 * * *"   # the one that raises the alarm when no film is ready
   workflow_dispatch:
     inputs:
       publish:
@@ -49,17 +48,16 @@ jobs:
           git fetch -q --depth 1 origin reels
           git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
           git show origin/reels:state/queue.json > "$RUNNER_TEMP/queue.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/queue.json"
-          DAY=$(date -u +%Y-%m-%dT%H:%M:%SZ); [ "$PUBLISH" = true ] || DAY=$(date -u -d tomorrow +%Y-%m-%dT%H:%M:%SZ)   # a rehearsal acts out tomorrow
-          node factory/world/post-state.mjs next "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json" "$DAY" | tee "$RUNNER_TEMP/next"
+          node factory/world/post-state.mjs next "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json" | tee "$RUNNER_TEMP/next"
           cat "$RUNNER_TEMP/next" >> "$GITHUB_OUTPUT"
-          SLUG=$(sed -n 's/^slug=//p' "$RUNNER_TEMP/next")
-          if [ "${{ github.event_name }}" = schedule ]; then SLOT=$(node factory/slot.mjs today); else SLOT=$(date -u +%Y-%m-%dT%H:%M:%SZ); fi
-          if [ "$SLOT" = early ]; then echo "too early to wait for the slot, a later try takes it"; exit 0; fi
+          SLUG=$(sed -n 's/^slug=//p' "$RUNNER_TEMP/next"); SLOT=$(sed -n 's/^slot=//p' "$RUNNER_TEMP/next")
+          if [ "${{ github.event_name }}" != schedule ]; then      # by hand: the oldest film, now
+            SLUG=${SLUG:-$(jq -r '.[0].slug // ""' "$RUNNER_TEMP/queue.json")}; SLOT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          fi
           echo "SLUG=$SLUG" >> "$GITHUB_ENV"
           echo "SLOT=$SLOT" >> "$GITHUB_ENV"; echo "slot $SLOT, posting for real: $PUBLISH"
-          if grep -q "why=the queue is empty" "$RUNNER_TEMP/next"; then
-            echo "::error::No film is ready, so nothing goes out today"
-            case "${{ github.event.schedule }}" in "17 0 * * *"|"17 2 * * *") ;; *) exit 1 ;; esac   # one alarm a day, from the last try
+          if [ "$(jq length "$RUNNER_TEMP/queue.json")" = 0 ] && [ "${{ github.event.schedule }}" = "47 15 * * *" ]; then
+            echo "::error::No film is ready, so posting has stopped until one is made"; exit 1   # one alarm a day
           fi
       - name: Are both accounts still connected
         run: node factory/check-connections.mjs

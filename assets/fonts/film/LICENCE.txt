@@ -1,0 +1,2 @@
+These fonts come unchanged from https://github.com/google/fonts (folder ofl/). Each is licensed under the
+SIL Open Font License 1.1, whose text is in ../OFL.txt and at https://openfontlicense.org. Copyright stays with each font's authors.

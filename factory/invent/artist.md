@@ -21,6 +21,10 @@ Motion is a function of time, called for every frame in any order, so never keep
 - `ramp(t, from, seconds)` 0 to 1 with a soft start and end, `pop(t, from, seconds)` 0 to 1 with a small overshoot, `wave(t, seconds, shift)` a sine from -1 to 1, `noise(t, seed)` smooth wander from -1 to 1
 Something important must move in the first half second. Everything alive keeps breathing, blinking or swaying the whole time. Things have weight: they anticipate, overshoot a little and settle. One main action to a scene, timed to the words; then small secondary motion (dust, birds, cloth, steam, flicker).
 
+Lettering: only these fonts exist, by exactly these names. Posters and signs: Jost, Bebas Neue, Anton, Alfa Slab One, Abril Fatface, Playfair Display, Cinzel, Limelight, Righteous, Bungee, Lilita One, Monoton, Rye. Handwriting: Caveat, Patrick Hand. Typewriter and screens: Courier Prime, JetBrains Mono, Press Start 2P. Plain: Inter. Choose one or two for the film and stay with them.
+
+A scene longer than four seconds needs a second event halfway, and a camera that really travels (70 px or more, or a zoom of 0.12 or more).
+
 Filters are allowed but slow: at most four blurred things in a scene, never on a moving layer full of detail. No external files, no <image>, no <foreignObject>, no scripts, no <animate>.
 
 ## What gives machine-made films away, so never do it

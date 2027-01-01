@@ -100,6 +100,11 @@ function readLedger(file) {
   catch (e) { throw new BudgetError(`cannot read the spend ledger: ${e.message}`); }
 }
 
+/** Is there room today and this month for something that costs about this much? Asked before starting, so nothing stops halfway. */
+export function room(usd) {
+  try { checkBudget(ledgerFile(settings.ledger), usd, 'a whole film'); return true; } catch (e) { console.log(e.message); return false; }
+}
+
 function checkBudget(file, estimate, label) {
   const budget = settings.budget || CONFIG.budget;
   const ledger = readLedger(file);
@@ -118,9 +123,9 @@ function checkBudget(file, estimate, label) {
   }
 }
 
-function record(file, entry) {
+function record(file, entry, { quiet } = {}) {
   const row = { date: today(), run: runId(), ...entry, usd: +entry.usd.toFixed(6) };
-  settings.onCall?.(row);
+  if (!quiet) settings.onCall?.(row);
   if (!file) return;
   const ledger = readLedger(file);
   (ledger[row.run] ||= []).push(row);
@@ -186,6 +191,62 @@ async function send(body, label, maxSearches) {
   }
 }
 
+// ---------- the overnight queue: the same answers at half price, usually within the hour ----------
+const BATCH = 0.5, GATHER_MS = 15_000, POLL_MS = 20_000;
+let waiting = [], gathering = null;
+
+/** Questions asked close together travel as one batch. */
+function sendBatched(body, label) {
+  return new Promise((resolve, reject) => {
+    waiting.push({ body, label, resolve, reject });
+    clearTimeout(gathering);
+    gathering = setTimeout(() => { const jobs = waiting; waiting = []; runBatch(jobs).catch((e) => jobs.forEach((j) => j.reject(e))); }, settings.gatherMs ?? GATHER_MS);
+  });
+}
+
+async function runBatch(jobs) {
+  const file = ledgerFile(settings.ledger), api = client(), nap = settings.sleep || sleep;
+  const sign = () => (api === realClient ? freshIdentity() : null);
+  const costs = jobs.map((j) => worstCase(j.body.model, j.body, 0) * BATCH), most = costs.reduce((a, b) => a + b, 0);
+  checkBudget(file, most, jobs.map((j) => j.label).join(', '));
+  await sign();
+  // booked in full before it is sent, and replaced by the real cost when the answers arrive
+  const open = `open batch ${Date.now().toString(36)}`;
+  record(file, { label: open, model: jobs[0].body.model, ...countsOf(), usd: most }, { quiet: true });
+  let batch;
+  for (let tries = 1; !batch; tries++) {
+    try { batch = await api.messages.batches.create({ requests: jobs.map((j, i) => ({ custom_id: `q${i}`, params: j.body })) }); }
+    catch (e) {
+      if (RETRIABLE.has(e.status) && tries < 4) { await nap(tries * 10_000); await sign(); continue; }
+      if (e.status) forget(file, open);      // refused, so nothing was billed
+      throw new Error(`claude batch ${e.status || 'connection'}: ${String(e.message).slice(0, 300)}`);
+    }
+  }
+  for (let missed = 0; batch.processing_status !== 'ended';) {
+    await nap(POLL_MS);
+    try { await sign(); batch = await api.messages.batches.retrieve(batch.id); missed = 0; }
+    catch (e) { if (++missed > 15) throw new Error(`claude batch ${batch.id} cannot be read: ${e.message}`); }
+  }
+  const got = new Map();
+  for (let tries = 1; got.size < jobs.length; tries++) {
+    try { await sign(); for await (const r of await api.messages.batches.results(batch.id)) got.set(r.custom_id, r.result); break; }
+    catch (e) { if (tries === 5) throw new Error(`claude batch ${batch.id} gave no results: ${e.message}`); await nap(POLL_MS); }
+  }
+  forget(file, open);
+  jobs.forEach((j, i) => {
+    const r = got.get(`q${i}`);
+    if (r?.type === 'succeeded') {
+      record(file, { label: j.label, model: j.body.model, batch: true, ...countsOf(r.message.usage), usd: costOf(j.body.model, r.message.usage) * BATCH });
+      j.resolve(r.message);
+    } else j.reject(new Error(`claude batch: "${j.label}" ${r?.type || 'missing'} ${JSON.stringify(r?.error?.error?.message || r?.error || '').slice(0, 200)}`));
+  });
+}
+
+function forget(file, label) {
+  const ledger = readLedger(file), rows = ledger[runId()];
+  if (rows) { ledger[runId()] = rows.filter((r) => r.label !== label); saveJson(file, ledger); }
+}
+
 /** Text blocks split by citations join back up; a tool call in between is a line break. */
 function textOf(content) {
   let out = '';
@@ -196,7 +257,7 @@ function textOf(content) {
   return out.trim();
 }
 
-async function askApi({ label, prompt, system, schema, search, maxTokens, effort, model }) {
+async function askApi({ label, prompt, system, schema, search, maxTokens, effort, model, batch }) {
   const maxUses = search ? search.maxUses : 0;
   const messages = [{ role: 'user', content: prompt }];
   let used = 0;
@@ -204,16 +265,17 @@ async function askApi({ label, prompt, system, schema, search, maxTokens, effort
   let text = [];
   for (let turn = 0; turn < 5; turn++) {
     const left = Math.max(1, maxUses - used);
-    const res = await send({
+    const body = {
       model,
       max_tokens: maxTokens,
       messages: [...messages],
-      ...(system ? { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] } : {}),
+      ...(system ? { system: [{ type: 'text', text: system, ...(batch ? {} : { cache_control: { type: 'ephemeral' } }) }] } : {}),
       output_config: { effort, ...(schema ? { format: { type: 'json_schema', schema } } : {}) },
       // direct calls only: predictable billing and the same on every model
       ...(search ? { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: left, allowed_callers: ['direct'] }] } : {}),
       ...(container ? { container } : {}),
-    }, label, search ? left : 0);
+    };
+    const res = batch ? await sendBatched(body, label) : await send(body, label, search ? left : 0);
     used += res.usage?.server_tool_use?.web_search_requests || 0;
     container = res.container?.id || container;
     text = text.concat(res.content);
@@ -299,6 +361,7 @@ async function askCli({ label, prompt, system, schema, search, effort, model }) 
  * @param {string} [o.system]   system prompt, cached
  * @param {object} [o.schema]   JSON schema the reply must match
  * @param {object|boolean} [o.search]  web search, { maxUses, required }; required fails an answer that never searched
+ * @param {boolean} [o.batch]  half price, answered when Claude has room: minutes, sometimes an hour. Not with search.
  * @returns {Promise<string>} the model's text
  */
 export async function ask(o) {

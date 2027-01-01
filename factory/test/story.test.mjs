@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { nextPost, record } from '../world/post-state.mjs';
-import { todaysSlot } from '../slot.mjs';
 import { postText } from '../world/post-text.mjs';
 import { textFaults } from '../world/story.mjs';
+import { faults } from '../invent/story.mjs';
 
 const W = path.join(import.meta.dirname, '..', 'world');
 const plan = (story) => {
@@ -35,19 +35,28 @@ test('a story that cannot be acted is refused, in words the writer can use', () 
 const film = { slug: 'b', topic: 't', hook: 'H' };
 const at = (h) => new Date(`2026-12-30T${h}Z`);
 
-test('one film goes out a day, oldest first, and never the same one twice', () => {
-  const queue = [{ slug: 'a' }, { slug: 'b' }];
-  const old = [{ slug: 'x', source: 'world', publishedAt: '2026-12-29T07:30:00Z', igMediaId: '1', ytVideoId: '2' }];
-  assert.equal(nextPost(queue, old, at('05:00:00')).slug, 'a');
-  const today = [...old, { slug: 'a', source: 'world', publishedAt: '2026-12-30T07:30:00Z', igMediaId: '1', ytVideoId: '2' }];
-  assert.deepEqual([nextPost(queue, today, at('08:00:00')).slug, nextPost(queue, today, at('08:00:00')).why], ['', 'already posted today']);
-  assert.equal(nextPost(queue, today, new Date('2026-12-31T05:00:00Z')).slug, 'b', 'a stale queue entry is passed over');
-  assert.equal(nextPost([], old, at('05:00:00')).why, 'the queue is empty');
+const went = (slug, t) => ({ slug, source: 'world', publishedAt: `2026-12-${t}:00.000Z`, igMediaId: '1', ytVideoId: '2' });
+
+test('three films go out a day, oldest first, each slot once, and never the same film twice', () => {
+  const queue = ['a', 'b', 'c', 'd'].map((slug) => ({ slug })), history = [went('x', '29T14:30')], got = [];
+  for (let t = +at('00:10:00'); t < +new Date('2026-12-31T00:05:00Z'); t += 20 * 60e3) {      // a try every twenty minutes, all day
+    const n = nextPost(queue, history, new Date(t));
+    if (n.slug) { got.push(`${n.slug} ${n.slot.slice(11, 16)}`); history.push({ ...went(n.slug, '30T00:00'), publishedAt: n.slot }); }
+  }
+  assert.deepEqual(got, ['a 03:30', 'b 07:30', 'c 14:30', 'd 03:30'], 'the fourth is for tomorrow morning');
+  assert.equal(nextPost([], history, at('05:00:00')).why, 'the queue is empty');
 });
 
-test('a film that reached only YouTube is finished on Instagram the same day', () => {
+test('a late start still posts within two hours, later than that the slot is let go', () => {
+  const q = [{ slug: 'a' }];
+  assert.equal(nextPost(q, [], at('05:20:00')).slot, '2026-12-30T03:30:00.000Z');
+  assert.equal(nextPost(q, [], at('05:40:00')).slot, '2026-12-30T07:30:00.000Z');
+  assert.equal(nextPost(q, [went('x', '30T07:24')], at('08:00:00')).slug, '', 'a film posted by hand near a slot fills it');
+});
+
+test('a film that reached only YouTube is finished on Instagram before anything new', () => {
   const h = record([], film, { ytVideoId: 'y', igMediaId: '', publishedAt: '2026-12-30T07:30:00Z' });
-  assert.deepEqual(nextPost([{ slug: 'c' }], h, at('09:00:00')), { slug: 'b', ig: 'no', yt: 'yes', why: 'finishing today' });
+  assert.deepEqual(nextPost([{ slug: 'c' }], h, at('09:00:00')), { slug: 'b', ig: 'no', yt: 'yes', slot: '2026-12-30T07:30:00.000Z', why: 'finishing' });
   const whole = record(h, film, { igMediaId: 'i' });
   assert.deepEqual([whole.length, whole[0].igMediaId, whole[0].ytVideoId], [1, 'i', 'y']);
 });
@@ -66,8 +75,10 @@ test('captions with dashes, stock phrases or no question are sent back', () => {
   assert.equal(textFaults({ ...s, caption: s.caption.replace(/\?/g, '.') + ' This is a game changer \u2014 really.' }).length, 3);
 });
 
-test('a try that GitHub starts at any hour aims for 13:00 in India or leaves it to a later try', () => {
-  const at = (t) => { const r = todaysSlot(new Date(`2027-01-01T${t}:00Z`)); return r.early ? 'early' : r.slot.toISOString(); };
-  assert.equal(at('00:20'), 'early');
-  for (const t of ['02:20', '07:10', '08:55']) assert.equal(at(t), '2027-01-01T07:30:00.000Z');
+test('an invented film is sent back for the faults that would show', () => {
+  const s = { title: 'T', hook: 'TEMPORARY. SINCE 1728.', tags: ['a', 'b', 'c', 'd'], source: 'Docs: https://example.org', caption: good().caption,
+    look: { palette: ['#0E5E6F', '#F2EAD3', '#C8102E', '#101820'] }, scenes: Array.from({ length: 6 }, (_, i) => ({ say: i ? 'A plain line with ten words in it for the voice.' : 'This ladder is temporary.' })) };
+  s.scenes[5].say += ' And a few more words.';
+  assert.deepEqual(faults(s), []);
+  assert.equal(faults({ ...s, hook: 'A HOOK THAT IS MUCH TOO LONG', scenes: s.scenes.slice(1) }).length, 3);
 });

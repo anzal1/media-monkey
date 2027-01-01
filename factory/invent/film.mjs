@@ -9,7 +9,7 @@ const story = j('story.json'), film = j('hero.json'), tl = j('story.timeline.jso
 const cut = [0, ...tl.lines.slice(1).map((l) => Math.round((l.start - 0.12) * FPS)), Math.ceil(tl.duration * FPS)];
 if (!fs.existsSync(path.join(dir, 'sounds.json'))) {
   const num = { type: 'number' }, o = (p) => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false });
-  fs.writeFileSync(path.join(dir, 'sounds.json'), await ask({ label: 'sounds', model: 'claude-opus-5-5', effort: 'low', maxTokens: 4000,
+  fs.writeFileSync(path.join(dir, 'sounds.json'), await ask({ label: 'sounds', batch: true,
     prompt: 'Place the sound effects for this short film. Only things we see happen, at the moment they land, two to four a scene, sparse and dry. ' +
       '`beds` is one background per scene. Times are seconds from the start of the film; `pan` is -1 left to 1 right.\n\n' +
       sc.map((s, i) => `Scene ${i + 1} runs ${(cut[i] / FPS).toFixed(2)} to ${(cut[i + 1] / FPS).toFixed(2)} s; in its code t = 0 is the start of the scene. We see: ${story.scenes[i].see}\n${s.motion}`).join('\n\n'),

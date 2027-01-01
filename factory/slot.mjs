@@ -20,13 +20,18 @@ export function slotFor(cron, now = new Date()) {
   return new Date(nominal.getTime() + SLOT_LEAD_MS);
 }
 
-/** The daily film goes out at 07:30 UTC, 13:00 in India. A job may wait 5.5 hours; earlier than that, a later try takes it. */
-export function todaysSlot(now = new Date()) {
-  const slot = new Date(`${now.toISOString().slice(0, 10)}T07:30:00Z`);
-  return { slot, early: slot - now > SLOT_LEAD_MS };
+/** Three films a day, at 09:00, 13:00 and 20:00 in India. */
+export const SLOTS = ['03:30', '07:30', '14:30'];
+const LATE_MS = 2 * 3600e3, TAKEN_MS = 90 * 60e3;
+
+/** The first slot nobody has filled. One missed by up to two hours still counts; one too far off to wait for is early. */
+export function nextSlot(history, now = new Date()) {
+  const taken = history.map((h) => Date.parse(h.publishedAt)).filter(Boolean);
+  for (const day of [0, 1, 2]) for (const at of SLOTS) {
+    const slot = new Date(`${new Date(+now + day * 864e5).toISOString().slice(0, 10)}T${at}:00Z`);
+    if (slot - now > -LATE_MS && !taken.some((t) => Math.abs(t - slot) < TAKEN_MS)) return { slot, early: slot - now > SLOT_LEAD_MS };
+  }
+  throw new Error('no free slot in three days');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  if (process.argv[2] === 'today') { const { slot, early } = todaysSlot(); console.log(early ? 'early' : slot.toISOString()); }
-  else console.log(slotFor(process.argv[2]).toISOString());
-}
+if (import.meta.url === `file://${process.argv[1]}`) console.log(slotFor(process.argv[2]).toISOString());

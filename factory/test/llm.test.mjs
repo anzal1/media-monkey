@@ -214,3 +214,22 @@ test('a story that needs a rewrite fits inside the real caps', async () => {
     label = 'factCheck'; await ask({ label, prompt: 'x'.repeat(3500), search: {} });
   }
 });
+
+test('questions asked together go as one half price batch, capped as a whole and booked only for what they cost', async () => {
+  const batches = [];
+  const c = { messages: { batches: {
+    create: async ({ requests }) => { batches.push(requests); return { id: 'b1', processing_status: 'in_progress' }; },
+    retrieve: async () => ({ id: 'b1', processing_status: 'ended' }),
+    results: async function* () { for (const r of [...batches.at(-1)].reverse()) yield { custom_id: r.custom_id, result: r.params.messages[0].content === 'bad' ? { type: 'expired' } : { type: 'succeeded', message: reply(`re ${r.params.messages[0].content}`) } }; }.bind(null),
+  } } };
+  use(c); configureLLM({ gatherMs: 5 });
+  const q = (prompt) => ask({ label: 'scenes', prompt, model: 'claude-opus-5-5', batch: true });
+  const [a, b, x] = await Promise.allSettled([q('one'), q('two'), q('bad')]);
+  assert.deepEqual([a.value, b.value, x.status], ['re one', 're two', 'rejected']);
+  assert.equal(batches.length, 1);
+  const rows = Object.values(JSON.parse(fs.readFileSync(path.join(dir, `ledger-${n}.json`), 'utf8'))).flat();
+  assert.deepEqual(rows.map((r) => r.usd), [0.007, 0.007]);      // half of 1000 in and 500 out; the one that never ran costs nothing
+  use(c, { ...open, perRunUsd: 0.5 }); configureLLM({ gatherMs: 5 });      // each fits alone, all seven together do not
+  const many = await Promise.allSettled(Array.from({ length: 7 }, () => ask({ label: 'scene', prompt: 'x', batch: true })));
+  assert.ok(many.every((r) => r.reason instanceof BudgetError)); assert.equal(batches.length, 1);
+});

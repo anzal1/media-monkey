@@ -9,7 +9,7 @@ export function postText(s, { sourceWorks = true } = {}) {
   const caption = `${s.caption.trim()}\n\n${tags.slice(0, 5).map((t) => '#' + t.replace(/[^a-z0-9]/g, '')).join(' ')}\n`;
   const url = /https?:\/\/[^\s)]+/.exec(s.source || '')?.[0];
   return {
-    post: { slug: s.slug, topic: s.topic, hook: s.hook, title: s.title.trim(), descriptionFile: `${s.slug}.youtube.txt`, tags, coverMs: 1000 },
+    post: { slug: s.slug, topic: s.topic, hook: s.hook, title: s.title.trim(), descriptionFile: `${s.slug}.youtube.txt`, tags, coverMs: 1000, ...(s.look ? { look: `${s.look.name}; the hero: ${s.hero.slice(0, 160)}` } : {}) },
     caption,
     youtube: url && sourceWorks ? `${caption}\nSource: ${url}\n` : caption,
   };

@@ -1,5 +1,5 @@
 # check_film.py film.mp4 x.timeline.json: is the finished file fit to post? Exit 1 with the reasons if not.
-import sys, json, re, subprocess
+import os, sys, json, re, subprocess
 import numpy as np
 film, tl = sys.argv[1], json.load(open(sys.argv[2])); bad = []
 run = lambda *c: subprocess.run(c, capture_output=True, check=True)
@@ -17,7 +17,8 @@ f = np.frombuffer(run('ffmpeg', '-v', 'error', '-i', film, '-vf', f'scale={w}:{h
 n = len(f); d = np.abs(np.diff(f, axis=0)).mean((1, 2)); s = np.abs(f[2:] - f[:-2]).mean((1, 2)); light = f.mean((1, 2))
 odd = [i + 1 for i in range(n - 2) if min(d[i], d[i + 1]) > 6 and s[i] < .4 * min(d[i], d[i + 1])]
 if odd: bad.append(f'one-frame glitches at {odd[:5]}')
-if light.min() < 35 or light.max() > 200: bad.append(f'a frame is nearly black or white ({light.min():.0f} to {light.max():.0f})')
+lo, hi = (22, 228) if os.environ.get('LOOK') == 'drawn' else (35, 200)      # a drawn night or a field of snow is fine
+if light.min() < lo or light.max() > hi: bad.append(f'a frame is nearly black or white ({light.min():.0f} to {light.max():.0f})')
 if abs(n - tl['duration'] * 24) > 4: bad.append(f'{n} frames')
 print(f'{n} frames, {dur:.2f} s, {loud} LUFS, peak {peak} dBFS, light {light.min():.0f} to {light.max():.0f}')
 print('\n'.join('PROBLEM: ' + b for b in bad) or 'film ok'); sys.exit(bool(bad))
