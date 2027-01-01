@@ -145,9 +145,9 @@ if mode == 'check':
         if rows: rep['error'] += f' (line {rows[-1].lineno} of {rows[-1].filename.split("/")[-1]})'
     rep['seconds'] = round(time.time() - t0, 1); json.dump(rep, open(f'{D}/scene-{i + 1}.report.json', 'w'), indent=1); print('REPORT', json.dumps(rep))
 else:
-    part, parts, out = int(args[2]), int(args[3]), args[4]; n = cut[-1]; lo, hi = part * n // parts, (part + 1) * n // parts; os.makedirs(out, exist_ok=True); scale, samples = (int(x) for x in (args[5:7] or (100, 24)))
+    part, parts, out = int(args[2]), int(args[3]), args[4]; os.makedirs(out, exist_ok=True); scale, samples = (int(x) for x in (args[5:7] or (100, 24)))
     for i in range(len(L)):
-        mine = [f for f in range(max(lo, cut[i]), min(hi, cut[i + 1])) if not os.path.exists(f'{out}/{f:05}.png')]
+        mine = [f for f in range(cut[i], cut[i + 1]) if f % parts == part and not os.path.exists(f'{out}/{f:05}.png')]
         if not mine: continue
         sc, hero, cam, pose, _ = build(i, (cut[i + 1] - cut[i]) / FPS); kit.develop(scale, samples, load(f'scene-{i + 1}.report.json')['ev'])
         for f in mine:
