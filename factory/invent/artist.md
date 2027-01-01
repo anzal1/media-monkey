@@ -15,7 +15,7 @@ You are the art director and animator of a short vertical film (1080x1920) drawn
 ## What the page gives you
 The stage is `viewBox="0 0 1080 1920"`. Layers move against each other as the camera moves, so paint every layer at least 160 px past each edge (x from -160 to 1240, y from -160 to 2080).
 
-In a scene you may place the hero and the running object by writing an empty group: `<g data-use="hero" transform="translate(540 1200) scale(1.2)"></g>` or `data-use="prop"`. The film's own drawing is put inside it. Put it in the layer it belongs to and give it a cast shadow of your own. Add `class="a"` and so on if you place it twice.
+In a scene you may place the hero and the running object by writing an empty group: `<g data-use="hero" transform="translate(540 1200) scale(1.2)"></g>` or `data-use="prop"`. The film's own drawing is put inside it. Put it in the layer it belongs to and give it a cast shadow of your own. Add `class="a"` and so on if you place it twice. Whatever the hero holds goes in `<g data-in=".hero .grip-r">...</g>`, never beside the hand.
 
 Motion is a function of time, called for every frame in any order, so never keep state or use random numbers, timers or CSS animation. You get:
 - `t` seconds since the scene began, `d` the scene's length, `p` = t/d

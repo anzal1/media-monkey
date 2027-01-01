@@ -29,6 +29,7 @@ window.load = (film, sc, d) => {
   document.getElementById('s').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><defs>${film.defs}${sc.defs}</defs>${sc.layers}</svg>`;
   root = document.querySelector('svg');
   for (const g of root.querySelectorAll('[data-use]')) { g.innerHTML = film[g.dataset.use] || ''; g.classList.add(g.dataset.use); }
+  for (const g of root.querySelectorAll('[data-in]')) { const hand = root.querySelector(g.dataset.in); if (hand) hand.append(g); else window.missing.add(g.dataset.in); }      // held things move with the hand
   layers = [...root.children].filter((e) => e.tagName === 'g' && e.dataset.depth !== undefined);
   for (const l of layers) { const w = document.createElementNS('http://www.w3.org/2000/svg', 'g'); l.replaceWith(w); w.append(l); w._d = +l.dataset.depth; l._w = w; }
   for (const l of layers) if (Number.isNaN(l._w._d)) root.append(l._w);      // the printed frame is always in front
