@@ -2239,5 +2239,15 @@
     "at": "2026-12-31T07:30:00.000Z",
     "publishedAt": "2026-12-31T07:30:00.000Z",
     "igMediaId": "18107437184065047"
+  },
+  {
+    "slug": "load-shedding",
+    "topic": "the queue is long but the shop says yes to everyone (backpressure, load shedding)",
+    "hook": "ONE LATTE. 40 MINUTES.",
+    "source": "world",
+    "lang": "en",
+    "ytVideoId": "RWL9mYJ0Cns",
+    "at": "2027-01-01T07:30:00.000Z",
+    "publishedAt": "2027-01-01T07:30:00.000Z"
   }
 ]
