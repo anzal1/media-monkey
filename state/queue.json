@@ -1,11 +1,5 @@
 [
   {
-    "slug": "stale-photo",
-    "topic": "you updated your profile photo and still see the old one (stale cache, cache invalidation)",
-    "hook": "NEW PHOTO. OLD FACE.",
-    "added": "2026-12-31"
-  },
-  {
     "slug": "penneys-game-let-them-pick-first",
     "topic": "Penney's game: in a coin flip race between two three-flip patterns, whoever picks second can always choose a pattern that usually arrives first",
     "hook": "LET THEM PICK FIRST",
@@ -20,5 +14,11 @@
     "look": "Visit Scenic Permanence; the hero: A small monkey traveller in a crisp rust red porter's cap and a long cream belted travel coat, carrying a battered brown suitcase plastered with faded destinati; music: march",
     "lane": "habit",
     "added": "2027-01-01"
+  },
+  {
+    "slug": "stale-photo",
+    "topic": "you updated your profile photo and still see the old one (stale cache, cache invalidation)",
+    "hook": "NEW PHOTO. OLD FACE.",
+    "added": "2026-12-31"
   }
 ]
