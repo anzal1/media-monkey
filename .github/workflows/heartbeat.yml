@@ -1,0 +1,43 @@
+name: Heartbeat
+
+# Keeps the posting times. On 1 Jan 2027 GitHub's own timers started nothing for seven hours and a slot was missed.
+# Each beat waits in the "heartbeat" environment (20 minutes, no machine in use), sends off a film that is due,
+# and starts the next beat. The timer below only brings it back if the chain ever breaks.
+# To stop it: disable this workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */3 * * *"
+
+permissions:
+  contents: read
+  actions: write   # starts "Post the next film" and the next beat
+
+concurrency:
+  group: heartbeat   # one beating, at most one waiting behind it
+  cancel-in-progress: false
+
+jobs:
+  beat:
+    runs-on: ubuntu-latest
+    environment: heartbeat
+    timeout-minutes: 10
+    defaults:
+      run: { shell: bash }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is a film due
+        run: |
+          git fetch -q --depth 1 origin reels
+          git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
+          git show origin/reels:state/queue.json > "$RUNNER_TEMP/queue.json"
+          SAY=$(node factory/beat.mjs "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json"); echo "$SAY"
+          [ "$SAY" = post ] || exit 0
+          BUSY=$(gh run list -w post.yml -L 10 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$BUSY" != 0 ]; then echo "already on its way"; else gh workflow run post.yml --ref main -f publish=true -f timed=true; fi
+      - name: Start the next beat
+        if: always()
+        run: for i in 1 2 3 4 5; do gh workflow run heartbeat.yml --ref main && exit 0; sleep $((i * 10)); done; exit 1

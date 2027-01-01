@@ -4,13 +4,17 @@ name: Post the next film
 # A push to revive that touches post-request.json is a rehearsal: it checks everything and posts nothing.
 on:
   schedule:
-    # GitHub starts these anything up to eight hours late, so there are many tries: each takes the next free slot and waits for it.
+    # heartbeat.yml keeps the times. These are a second chance: each takes the next free slot and waits for it.
     - cron: "17 */2 * * *"
     - cron: "47 15 * * *"   # the one that raises the alarm when no film is ready
   workflow_dispatch:
     inputs:
       publish:
         description: "Post now (off = rehearsal)"
+        type: boolean
+        default: false
+      timed:
+        description: "Keep to the posting times (the heartbeat uses this)"
         type: boolean
         default: false
   push:
@@ -51,7 +55,7 @@ jobs:
           node factory/world/post-state.mjs next "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/history.json" | tee "$RUNNER_TEMP/next"
           cat "$RUNNER_TEMP/next" >> "$GITHUB_OUTPUT"
           SLUG=$(sed -n 's/^slug=//p' "$RUNNER_TEMP/next"); SLOT=$(sed -n 's/^slot=//p' "$RUNNER_TEMP/next")
-          if [ "${{ github.event_name }}" != schedule ]; then      # by hand: the oldest film, now
+          if [ "${{ github.event_name }}" != schedule ] && [ "${{ inputs.timed }}" != true ]; then      # by hand: the oldest film, now
             SLUG=${SLUG:-$(jq -r '.[0].slug // ""' "$RUNNER_TEMP/queue.json")}; SLOT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           fi
           echo "SLUG=$SLUG" >> "$GITHUB_ENV"

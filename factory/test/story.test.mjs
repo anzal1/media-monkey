@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { nextPost, record } from '../world/post-state.mjs';
+import { beat } from '../beat.mjs';
 import { postText } from '../world/post-text.mjs';
 import { textFaults } from '../world/story.mjs';
 import { faults, nextLane, LANES } from '../invent/story.mjs';
@@ -86,4 +87,15 @@ test('an invented film is sent back for the faults that would show', () => {
 test('the kinds of film take turns', () => {
   const past = [{ slug: 'old one' }], got = Object.keys(LANES).map(() => { const lane = nextLane(past); past.push({ lane }); return lane; });
   assert.deepEqual(got, Object.keys(LANES)); assert.equal(nextLane(past), got[0]);
+});
+
+test('a beat every 20 to 35 minutes never lets a slot go by', () => {   // 1 Jan: GitHub's timers went quiet and one was missed
+  for (const every of [20, 35]) for (let from = 0; from < every; from += 5) {
+    const q = Array.from({ length: 9 }, (_, i) => ({ slug: `f${i}` })), history = [], first = Date.parse('2026-12-30T00:00:00Z') + from * 60e3;
+    for (let t = first; t < first + 2 * 864e5; t += every * 60e3) {
+      const now = new Date(t); if (beat(q, history, now) !== 'post') continue;
+      const n = nextPost(q, history, now); assert.ok(Date.parse(n.slot) >= t, 'sent off before its time, not after'); history.push({ slug: n.slug, source: 'world', igMediaId: '1', ytVideoId: '1', publishedAt: n.slot });
+    }
+    assert.equal(history.length, 6);
+  }
 });
