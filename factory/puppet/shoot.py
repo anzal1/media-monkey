@@ -1,0 +1,119 @@
+"""shoot.py: builds the sets Claude wrote and photographs them.
+  check dir scene [draft]     three stills (scene-N-0.png ...) and what a machine can see wrong, in scene-N.report.json
+  frames dir part parts out   every frame of the film that falls to this machine, as out/00001.png ..."""
+import sys, os, ast, json, math, time, random, traceback
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy, kit, monkey
+from mathutils import Vector as V
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; mode, D = args[0], args[1]; FPS = 24
+load = lambda f: json.load(open(f'{D}/{f}'))
+NAMES = 'mat group box lathe rod ball tube cut blob text sheet cloth ground book screen fuzz grass copy scatter flurry sky light bulb sparkle Lens'.split()
+BUILTINS = {k: getattr(__import__('builtins'), k) for k in 'range len min max abs round enumerate zip list tuple dict set sum sorted reversed int float str bool map filter any all divmod'.split()}
+
+
+class Wrong(Exception): pass
+def run(file, space):
+    """the sets are written by a model, so they get the workshop's own tools and nothing else: no files, no network, no Blender"""
+    src = open(f'{D}/{file}').read(); tree = ast.parse(src, file)
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.ClassDef, ast.AsyncFunctionDef, ast.With, ast.Try)): raise Wrong(f'line {n.lineno}: {type(n).__name__} is not allowed')
+        if isinstance(n, ast.Attribute) and (n.attr.startswith('_') or n.attr in ('o', 'format', 'format_map', 'l', 'parts', 'root', 'neck')): raise Wrong(f'line {n.lineno}: .{n.attr} is not allowed')
+        if isinstance(n, ast.Name) and n.id.startswith('__'): raise Wrong(f'line {n.lineno}: {n.id} is not allowed')
+    exec(compile(tree, file, 'exec'), space)
+
+
+def build(i, d):
+    sc = kit.reset(); space = {'__builtins__': BUILTINS, 'pi': math.pi, 'sin': math.sin, 'cos': math.cos, 'rnd': random.Random(i + 1), 'd': d, 'Monkey': monkey.Monkey, 'scarf': monkey.scarf, 'beanie': monkey.beanie, **{k: getattr(kit, k) for k in NAMES}}
+    run('hero.py', space); hero = space['hero'] = monkey.Monkey(tuft=space.get('tuft', True)); space['dress'](hero); run(f'scene-{i + 1}.py', space); cam = space.get('camera')
+    if not isinstance(cam, kit.Lens): raise Wrong('the scene sets no camera')
+    if not sc.world: raise Wrong('the scene has no sky()')
+    if len(sc.objects) > 14000: raise Wrong(f'{len(sc.objects)} things is too many, stay under 14000')
+    def pose(t):
+        two = int(t * 12 + 1e-6) / 12; kit.move_flurries(two); cam.pose(t, V((0, -1, 2.5)))
+        for x in kit.things:
+            if x.k and not x.held: x.pose(two)
+        bpy.context.view_layer.update()
+        for a in kit.actors: a.pose(t, cam.o.location.copy())
+        for x in kit.things:
+            if x.held and ('size' in x.k or 'show' in x.k): x.pose(two)
+        for l in kit.lights: l.pose(two)
+        cam.pose(t, hero.eyes_at()); bpy.context.view_layer.update()
+    return sc, hero, cam, pose, space
+
+
+def own(o, a):
+    while o: 
+        if o == a.root: return True
+        o = o.parent
+    return False
+def ray(sc, a, to, skip):
+    """the first solid thing on the way, and how far off it is"""
+    dg = bpy.context.evaluated_depsgraph_get(); a = V(a); dv = V(to) - a; left = dv.length; dv.normalize(); went = 0
+    for _ in range(40):
+        ok, at, _, _, o, _ = sc.ray_cast(dg, a, dv, distance=left)
+        if not ok: return None, went + left
+        k = (at - a).length + 1e-3; went += k; left -= k; a = at + dv * 1e-3
+        if not skip(o): return o, went
+    return None, went
+clear = lambda o: o.hide_render or any(m and m.name.startswith(('glass', 'water')) for m in getattr(o.data, 'materials', []))
+
+
+def look(sc, hero, cam, t):
+    """what a machine can see: is he there, how big, is his face free, do his feet touch something"""
+    bad, c = [], cam.o; eye = hero.eyes_at(); inv = c.matrix_world.inverted(); p = inv @ eye; h = 36 / cam.c.lens
+    if p.z > -.05: return f'{t:.1f} s: the monkey is behind the camera', ['the monkey is behind the camera']
+    px = lambda q: (540 + q.x / -q.z / h * 1920, 960 - q.y / -q.z / h * 1920 + cam.c.shift_y * 1920); x, y = px(p); size = 1.7 * hero.root.scale.x / -p.z / h * 1920
+    say = f'{t:.1f} s: his head is {size:.0f} px tall with the eyes at ({x:.0f}, {y:.0f})'
+    f = hero.neck.matrix_world.to_quaternion() @ V((0, -1, 0)); away = math.degrees(f.angle(c.location - eye)); say += f', his face turned {away:.0f} degrees from the lens'
+    if not (60 < x < 1020 and 120 < y < 1380): bad.append(f'at {t:.1f} s his face is out of the picture or under the captions, at ({x:.0f}, {y:.0f})')
+    o, _ = ray(sc, c.location, eye, lambda o: own(o, hero) or clear(o))
+    if o: bad.append(f'at {t:.1f} s his face is hidden behind a {o.name.split(".")[0]} ({o.data.materials[0].name.split(".")[0] if getattr(o.data, "materials", None) and o.data.materials and o.data.materials[0] else "plain"})')
+    fwd = c.matrix_world.to_quaternion() @ V((0, 0, -1)); o, z = ray(sc, c.location, c.location + fwd * 400, lambda o: clear(o) or o.type != 'MESH')
+    if o and not own(o, hero) and z < .12 * -p.z: bad.append(f'at {t:.1f} s the camera is jammed against a {o.name.split(".")[0]}')
+    sit = kit.key(t, hero.k['sit']) if 'sit' in hero.k else 0; f = hero.root.location + V((0, 0, .30 * sit * hero.root.scale.z)); held = {id(y) for q in hero.held for y in (q[0].o, *q[0].o.children_recursive)}
+    o, z = ray(sc, f + V((0, 0, .5)), f - V((0, 0, 60)), lambda o: own(o, hero) or id(o) in held or o.hide_render)
+    say += f', feet {z - .5:.2f} above {"nothing" if not o else "a " + o.name.split(".")[0]}'
+    if not o or abs(z - .5) > .16: bad.append(f'at {t:.1f} s his feet are {"over nothing" if not o else f"{z - .5:+.2f} from the {o.name.split(chr(46))[0]} under them"}')
+    return say, bad
+
+
+def expose(sc, pose, ts, mood):
+    """meters the light like a camera would, so no set comes out too dark or washed out"""
+    import numpy as np
+    want = {'day': .37, 'evening': .28, 'night': .19}.get(mood, .30); r = sc.render; kit.develop(10, 16); r.image_settings.file_format = 'OPEN_EXR'; ims = []
+    for n, t in enumerate(ts): pose(t); r.filepath = f'{D}/meter-{os.getpid()}-{n}.exr'; bpy.ops.render.render(write_still=True); ims.append(bpy.data.images.load(r.filepath))
+    ev = 0; r.image_settings.file_format = 'PNG'; png = f'{D}/meter-{os.getpid()}.png'
+    for _ in range(6):
+        sc.view_settings.exposure = ev; got = []
+        for im in ims: im.save_render(png, scene=sc); q = bpy.data.images.load(png); a = np.array(q.pixels[:]).reshape(-1, q.channels)[:, :3] @ (.21, .72, .07); got.append(.7 * a.mean() + .3 * np.percentile(a, 85) * .75); bpy.data.images.remove(q)
+        if abs(float(np.mean(got)) - want) < .012: break
+        ev = max(-5, min(5, ev + (want - float(np.mean(got))) * 5.5))
+    for im in ims: os.remove(bpy.path.abspath(im.filepath))
+    os.remove(png); return round(ev, 2)
+
+
+tl = load('story.timeline.json'); L = tl['lines']; cut = [0] + [round((l['start'] - .12) * FPS) for l in L[1:]] + [math.ceil(tl['duration'] * FPS)]
+if mode == 'check':
+    i = int(args[2]) - 1; d = (cut[i + 1] - cut[i]) / FPS; rep = {'bad': [], 'say': []}; t0 = time.time()
+    try:
+        sc, hero, cam, pose, space = build(i, d); ts = [min(.4, d * .12), d * .5, d * .94]
+        for t in [d * k for k in (.02, .25, .5, .75, .98)]:
+            pose(t); s, b = look(sc, hero, cam, t); rep['say'].append(s); rep['bad'] += b
+        away = [float(s.split('turned ')[1].split()[0]) for s in rep['say'] if 'turned ' in s]
+        if sum(a > 65 for a in away) > 1: rep['bad'].append('we hardly see his face: it is turned more than 65 degrees from the lens in most of the scene')
+        if space.get('tiny'): rep['bad'] = [b for b in rep['bad'] if 'feet' in b]
+        rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(int(args[3]) if len(args) > 3 else 40, 20, rep['ev'])
+        for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True)
+        rep['things'] = len(sc.objects)
+    except Exception as e:
+        rep['error'] = f'{type(e).__name__}: {e}'; rows = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith('.py') and f.filename.split('/')[-1].startswith(('scene-', 'hero'))]
+        if rows: rep['error'] += f' (line {rows[-1].lineno} of {rows[-1].filename.split("/")[-1]})'
+    rep['seconds'] = round(time.time() - t0, 1); json.dump(rep, open(f'{D}/scene-{i + 1}.report.json', 'w'), indent=1); print('REPORT', json.dumps(rep))
+else:
+    part, parts, out = int(args[2]), int(args[3]), args[4]; n = cut[-1]; lo, hi = part * n // parts, (part + 1) * n // parts; os.makedirs(out, exist_ok=True); scale, samples = (int(x) for x in (args[5:7] or (100, 24)))
+    for i in range(len(L)):
+        mine = [f for f in range(max(lo, cut[i]), min(hi, cut[i + 1])) if not os.path.exists(f'{out}/{f:05}.png')]
+        if not mine: continue
+        sc, hero, cam, pose, _ = build(i, (cut[i + 1] - cut[i]) / FPS); kit.develop(scale, samples, load(f'scene-{i + 1}.report.json')['ev'])
+        for f in mine:
+            pose((f - cut[i]) / FPS); sc.render.filepath = os.path.abspath(f'{out}/{f:05}.png'); q = time.time(); bpy.ops.render.render(write_still=True); print(f'FRAME {f} {time.time() - q:.1f}s', flush=True)

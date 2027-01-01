@@ -1,35 +1,164 @@
-name: Puppet timing (test, publishes nothing)
+name: Make a puppet film
 
-# Times the handmade puppet look on a free machine, at a few settings.
+# The felt monkey, photographed. Claude writes the film and builds every set as code (one machine), sixteen machines take the
+# pictures, one puts them together with voice, music and captions. Posts nothing: "Post the next film" does that.
 on:
+  workflow_dispatch:
+    inputs:
+      idea:
+        description: "An idea of our own (empty: Claude finds one)"
+      lane:
+        description: "Kind of film (empty: whichever is due)"
+        type: choice
+        options: ["", tech, maths, habit, mind, machine]
   push:
     branches: [revive]
-    paths: [factory/puppet/time-request.txt]
+    paths: [factory/puppet/film-request.json]   # practice: makes the film, keeps it out of the queue
 
 permissions:
   contents: read
 
+defaults:
+  run: { shell: bash }   # stops at the first failure, inside pipes too
+
+concurrency:
+  group: puppet   # one film at a time
+  cancel-in-progress: false
+
 jobs:
-  time:
+  write:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        set: ["scale=100 n=24", "scale=100 n=12", "scale=67 n=24", "scale=67 n=16"]
+    timeout-minutes: 240
+    permissions:
+      contents: write   # what the run cost
+      id-token: write   # signs in to Claude
+    outputs:
+      slug: ${{ steps.story.outputs.slug }}
+    env:
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+      ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ github.workspace }}/../github-identity
+      IDEA: ${{ inputs.idea }}
+      LANE: ${{ inputs.lane }}
+      LOOK: puppet
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
       - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: factory/puppet/needs.txt }
+      - name: Memory, queue and spend so far
+        id: memory
+        run: |
+          git fetch -q --depth 1 origin reels
+          git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
+          git show origin/reels:state/queue.json > "$RUNNER_TEMP/queue.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/queue.json"
+          node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
+          { echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json"; echo "MEDIAMONKEY_QUEUE=$RUNNER_TEMP/queue.json"
+            echo "MEDIAMONKEY_LEDGER=$RUNNER_TEMP/spend.json"; echo "MEDIAMONKEY_RUN_ID=${{ github.run_id }}-${{ github.run_attempt }}"; } >> "$GITHUB_ENV"
+          WAITING=$(jq length "$RUNNER_TEMP/queue.json"); echo "$WAITING films waiting"
+          if [ "${{ github.event_name }}" = schedule ] && [ "$WAITING" -ge 6 ]; then echo "enough for now"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/cache@v4
+        if: steps.memory.outputs.go
         with:
-          path: ~/.cache/pip
-          key: bpy-5.2.6
-      - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
-          pip install -q bpy==5.2.6 numpy pillow
-      - run: python factory/puppet/board.py && python factory/puppet/film.py -- out=frames t=2.8,2.84,4.6 f=.10 env=.45 ev=.25 ${{ matrix.set }} | grep --line-buffered -E "FRAME|Error"
-      - run: echo "name=$(echo '${{ matrix.set }}' | tr -dc 'a-z0-9')" >> "$GITHUB_ENV"
+          path: |
+            ~/.cache/voila/models
+            ~/.cache/huggingface
+          key: kokoro-whisper-v1-${{ hashFiles('factory/config.json') }}
+          restore-keys: |
+            kokoro-whisper-v1-
+            kokoro-82m-v1-
+      - name: Tools
+        if: steps.memory.outputs.go
+        run: |
+          npm ci & pip install -q -r factory/puppet/needs.txt & (sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg && sudo apt-get install -yqq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0) & for j in $(jobs -p); do wait "$j"; done
+      - name: Is there money for a whole film today
+        id: money
+        if: steps.memory.outputs.go
+        run: |
+          if MEDIAMONKEY_LEDGER="$RUNNER_TEMP/spend.json" node -e "import('./factory/llm.mjs').then((m) => process.exit(m.room(2) ? 0 : 1))"; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "not today"; fi
+      - name: Write the film and check its facts
+        id: story
+        if: steps.money.outputs.go
+        timeout-minutes: 120
+        run: |
+          READY=$([ "${{ github.event_name }}" != push ] || jq -r '.work // ""' factory/puppet/film-request.json); [ -z "$READY" ] || cp -r "$READY" work
+          export LANE="${LANE:-$([ "${{ github.event_name }}" != push ] || jq -r '.lane // ""' factory/puppet/film-request.json)}"
+          [ -f work/story.json ] || node factory/invent/story.mjs work ${IDEA:+"$IDEA"}
+          echo "slug=$(jq -r .slug work/story.json)" >> "$GITHUB_OUTPUT"
+      - name: Voice
+        if: steps.story.outputs.slug
+        run: '[ -d work/voice ] || node factory/world/voice.mjs work/story.json work/voice'
+      - name: Build every set, look at it and put it right
+        if: steps.story.outputs.slug
+        timeout-minutes: 150
+        run: node factory/puppet/sets.mjs work
+      - name: Choose the sounds
+        if: steps.story.outputs.slug
+        run: ONLY=sounds node factory/invent/film.mjs work none
+      - name: Save what it cost
+        if: always() && steps.money.outputs.go
+        run: |
+          factory/push-state.sh "spend: $MEDIAMONKEY_RUN_ID" \
+            'node "$REPO/factory/state.mjs" ledger-save state/spend.json "$MEDIAMONKEY_LEDGER" "$MEDIAMONKEY_RUN_ID"'
+          jq -r --arg r "$MEDIAMONKEY_RUN_ID" '.[$r] // [] | .[] | "\(.label)\t\(.output)\t$\(.usd)"' "$MEDIAMONKEY_LEDGER"
+          jq -r --arg r "$MEDIAMONKEY_RUN_ID" '"this film: $\([.[$r][]?.usd] | add // 0)"' "$MEDIAMONKEY_LEDGER"
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ env.name }}", path: frames, retention-days: 3 }
+        if: always() && steps.story.outputs.slug
+        with: { name: work, path: work, retention-days: 7 }
+
+  photograph:
+    needs: write
+    if: needs.write.outputs.slug
+    runs-on: ubuntu-latest      # no keys here: this is where the code Claude wrote runs for longest
+    timeout-minutes: 300
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]   # 16 of the account's 20 machines, so other repos keep moving
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: factory/puppet/needs.txt }
+      - uses: actions/download-artifact@v4
+        with: { name: work, path: work }
+      - run: |
+          pip install -q -r factory/puppet/needs.txt & (sudo apt-get update -qq && sudo apt-get install -yqq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0) & for j in $(jobs -p); do wait "$j"; done
+      - name: Take the pictures
+        run: |
+          go() { python factory/puppet/shoot.py frames work ${{ matrix.part }} 16 frames | grep --line-buffered -E "FRAME|Error"; }
+          go || go      # carries on after the last picture it took
+      - uses: actions/upload-artifact@v4
+        with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 3 }
+
+  finish:
+    needs: [write, photograph]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # the queue
+    env:
+      SLUG: ${{ needs.write.outputs.slug }}
+      LOOK: drawn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: work, path: work }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "frames-*", path: frames, merge-multiple: true }
+      - run: |
+          npm ci & (sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg) & pip install -q numpy pillow & for j in $(jobs -p); do wait "$j"; done
+      - name: Join, score, caption and check
+        run: |
+          mkdir -p made; FRAMES=frames node factory/invent/film.mjs work "made/$SLUG.mp4"
+          python3 factory/world/check_film.py "made/$SLUG.mp4" work/story.timeline.json
+          node factory/world/post-text.mjs work/story.json made
+      - uses: actions/upload-artifact@v4
+        with: { name: film, path: made, retention-days: 14 }
+      - name: Put it in the queue
+        if: github.event_name != 'push'
+        run: factory/world/enqueue.sh made "$SLUG"

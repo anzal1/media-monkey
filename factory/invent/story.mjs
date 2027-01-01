@@ -38,18 +38,22 @@ export function faults(s) {
   return bad;
 }
 
+const PUPPET = process.env.LOOK === 'puppet', read = (f) => fs.readFileSync(path.join(import.meta.dirname, f), 'utf8');
+/** The writer's rules, with the look of the day at the end. */
+export const rules = () => (PUPPET ? read('writer.md').split('## The look')[0] + read('../puppet/look.md') : read('writer.md'));
+
 const PAUSE = (n) => Array.from({ length: n }, (_, i) => (i === n - 1 ? 1.3 : i === n - 3 ? 0.6 : 0.5));      // longest where it lands
 export async function write(idea, { log = console.log } = {}) {
   const past = [...readHistory(), ...readQueue()], taken = new Set(past.map((h) => h.slug)), looks = past.filter((h) => h.look).slice(-20).map((h) => h.look);
   const used = past.map((h) => h.topic).filter(Boolean).slice(-150);
   const lane = LANES[process.env.LANE] ? process.env.LANE : nextLane(past);
   const first = (idea ? `Write the film: ${idea}` : `This one is about ${LANES[lane]}.\n\nFind the idea yourself. Think of ten, each resting on facts you are sure of. Drop the ones everyone has already seen a video about, and the ones that are merely interesting. Write the one whose first line would stop a stranger, and that they would send to somebody without adding a word.`) +
-    `\n\nAlready made, so find something else:\n${used.map((t) => `- ${t}`).join('\n') || '- nothing yet'}\n\nLooks already used, so invent one that could not be mistaken for any of them (another medium, period, palette, hero and music):\n${looks.map((l) => `- ${l}`).join('\n') || '- none yet'}` +
+    `\n\nAlready made, so find something else:\n${used.map((t) => `- ${t}`).join('\n') || '- nothing yet'}\n\nLooks already used, so invent one that could not be mistaken for any of them (${PUPPET ? 'another place, period, colour, costume, running object and music' : 'another medium, period, palette, hero and music'}):\n${looks.map((l) => `- ${l}`).join('\n') || '- none yet'}` +
     '\n\n`music` is the little band under the voice: a pompous march, a squeezebox waltz, sneaking noir jazz, a music box, a lazy bossa or an arcade machine. Take the one that makes the look funnier.\n\n`look.palette` is five or six colours written like #0E5E6F. Give `topic` (the idea in one plain line), `slug`, `hook` (the words on screen for two seconds, 24 characters at most, capitals), `title` (60 at most), `caption` for the post (180 to 900 characters, short paragraphs with blank lines, ' +
     'built from the facts already in the lines and at most one more, the useful part spelled out, one honest question, no links or hashtags), 4 to 6 `tags` and `source` (a real public document and its https address).';
   let last, note;
   for (let n = 1; n <= 4; n++) {
-    const s = JSON.parse(await ask({ label: 'film', batch: true, schema, system: fs.readFileSync(path.join(import.meta.dirname, 'writer.md'), 'utf8'),
+    const s = JSON.parse(await ask({ label: 'film', batch: true, schema, system: rules(),
       prompt: last ? `${first}\n\nThis is your draft:\n${JSON.stringify(last)}\n\nIt has problems:\n- ${note}\n\nFix them, keep everything that works, and return the whole film.` : first }));
     s.slug = s.slug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); if (taken.has(s.slug)) s.slug = `${s.slug.slice(0, 36)}-${taken.size}`;
     last = s; const bad = faults(s);
