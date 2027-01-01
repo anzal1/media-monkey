@@ -1,0 +1,13 @@
+Flip a coin over and over until one of two three-flip patterns shows up. Your friend picks a pattern first. You pick second. Sounds fair. It is not.
+
+If they pick heads heads heads, you pick tails heads heads and win seven games in eight. Their pattern only wins if it lands on the very first three flips. After a single tails, yours is guaranteed to turn up before theirs.
+
+The trick works against anything they choose. Take their middle call, swap it, put it at the front, and drop their last call. Against heads heads tails you pick tails heads heads. Against heads tails heads you pick heads heads tails. You win at least two games in three every time.
+
+No pattern is safest. Each one has another that beats it, like rock, paper, scissors. Walter Penney published it in 1969.
+
+Try it on a friend tonight with any coin. Who is the friend who will insist on choosing first?
+
+#maths #probability #coinflip #penneysgame #partytrick
+
+Source: https://en.wikipedia.org/wiki/Penney%27s_game

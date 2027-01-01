@@ -4,5 +4,13 @@
     "topic": "you updated your profile photo and still see the old one (stale cache, cache invalidation)",
     "hook": "NEW PHOTO. OLD FACE.",
     "added": "2026-12-31"
+  },
+  {
+    "slug": "penneys-game-let-them-pick-first",
+    "topic": "Penney's game: in a coin flip race between two three-flip patterns, whoever picks second can always choose a pattern that usually arrives first",
+    "hook": "LET THEM PICK FIRST",
+    "look": "Riverboat chromolithograph; the hero: A small monkey traveller in a green eyeshade, tight mustard waistcoat and pocket watch, a relentlessly polite card sharp who always lets others choose first; music: noir",
+    "lane": "maths",
+    "added": "2027-01-01"
   }
 ]
