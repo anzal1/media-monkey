@@ -1,4 +1,4 @@
-# sound.py dir out.wav: a dry little official march under the voice, one key per scene, and every event in sounds.json.
+# sound.py dir out.wav: a small band under the voice, the one the story asks for, one key per scene, and every event in sounds.json.
 import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../world'))
 from tones import *
@@ -17,6 +17,47 @@ def tune(k, minor, bars):
             g = max(4, min(12, g + (s if b % 2 == 0 else -s)))
             if b % 4 != 3: n.append((b * 4 + q, 60 + base + k + S[g % 7] + 12 * (g // 7) - 12))
     return n
+# ---------- the bands ----------
+def reed(m, d=.42):      # a squeezebox: two reeds a hair apart
+    f, t = hz(m), tt(d); x = sum(np.sin(2 * np.pi * f * c * k * t) / k ** 1.3 for c in (1, 1.006) for k in (1, 2, 3, 4, 5, 6))
+    return norm(x * np.minimum(1, t / .025) * np.minimum(1, (d - t) / .06))
+def mute(m, d=.5):       # a horn with a hat over it
+    f, t = hz(m), tt(d); v = f * t + .006 * f / 5.2 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1, t / .25)
+    x = band(sum(np.sin(2 * np.pi * k * v) / k ** .8 for k in range(1, 12)), 500, 2200); return norm(x * np.minimum(1, t / .03) * np.exp(-t / .35) * np.minimum(1, (d - t) / .05))
+def box(m): return bell(m + 12, 1.5)
+def flute(m, d=.42):
+    f, t = hz(m), tt(d); return norm((np.sin(2 * np.pi * f * t) + .18 * np.sin(4 * np.pi * f * t) + .05 * band(R.standard_normal(len(t)), 1500, 6000)) * np.minimum(1, t / .05) * np.minimum(1, (d - t) / .09))
+def chip(m, d=.16):
+    t = tt(d); return band(np.sign(np.sin(2 * np.pi * hz(m) * t) - .35), 120, 5200, 1) * np.exp(-t / .11) * np.minimum(1, (d - t) / .01) * .6
+# beats per minute, beats in a bar, bass [(beat, root or fifth, gain)], chord beats, brush beats, lead, its rhythm, its level, chord sound
+low = lambda m: pluck(m, .22, 1.0)
+BANDS = {
+    'waltz': (152, 3, [(0, 0, .5)], [1, 2], [1, 2], reed, (0, 1.5, 2), .20, lambda m: reed(m, .2)),
+    'noir': (104, 4, [(0, 0, .5), (1, 1, .38), (2, 2, .42), (3, 1, .38)], [1.66], [0, 1, 1.66, 2, 3, 3.66], mute, (.66, 1.66, 2), .24, lambda m: pluck(m, .3, .9)),
+    'musicbox': (84, 4, [(0, 0, .34)], [0, .5, 1, 1.5, 2, 2.5, 3, 3.5], [], box, (0, 1.5, 2), .20, None),
+    'bossa': (132, 4, [(0, 0, .5), (1.5, 2, .36), (2, 2, .44), (3.5, 0, .36)], [0, 1.5, 3], [k / 2 for k in range(8)], flute, (.5, 1, 2.5), .24, lambda m: pluck(m, .5, .5)),
+    'arcade': (138, 4, [(k / 2, (k % 2) * 3, .34) for k in range(8)], [k / 2 for k in range(8)], [1, 3], chip, (0, .75, 1.5, 2), .28, None),
+}
+which = story.get('music', 'march')
+def play(a, stop, ch, k, minor, g):
+    if which not in BANDS: return groove(a, stop, ch, tune(k, minor, 6), g=g, hats=not minor)
+    bpm, per, bass, comp, brushes, lead, rhythm, lg, chord = BANDS[which]; beat = 60 / bpm; S = [0, 2, 3, 5, 7, 8, 11] if minor else [0, 2, 4, 5, 7, 9, 11]; deg = 7; bar = 0
+    at = lambda q: a + (bar * per + q) * beat + R.uniform(-.006, .006)
+    while a + bar * per * beat < stop - .1:
+        r, t3, t5 = ch[bar % len(ch)]; notes = (r + 24, t3 + 12, t5 + 12, r + 36)
+        for q, w, v in bass:
+            if at(q) < stop: put(mus, chip(r + 12 * (w == 3), .18) if which == 'arcade' else low((r, t5 - 12, t3 - 12, r + 12)[w]), at(q), v * g, -.1, .1)
+        for n, q in enumerate(comp):
+            if at(q) >= stop: continue
+            if chord is None: put(mus, (chip if which == 'arcade' else box)(notes[(0, 1, 2, 3, 2, 1, 2, 1)[n % 8]]), at(q), (.15 if which == 'arcade' else .15) * g, .35, .3)
+            else:
+                for h, m in enumerate(notes[1:3]): put(mus, chord(m), at(q) + h * .008, .17 * g, .35, .25)
+        for q in brushes:
+            if at(q) < stop: put(mus, brush(.09), at(q), .034 * g, .5, .15)
+        for q, s in zip(rhythm, step):
+            deg = max(4, min(12, deg + (s if bar % 2 == 0 else -s)))
+            if bar % 4 != 3 and at(q) < stop - .04: put(mus, lead(60 + base + k + S[deg % 7] + 12 * (deg // 7) - 12), at(q), lg * g, -.35, .4)
+        bar += 1
 turn = len(L) - 3        # the scene where it becomes about you: the band stops to listen
 for i in range(len(L)):
     a, b = cut[i] + (.05 if i == 0 else 0), cut[i + 1]; k = walk[i % 7]; minor = i in (0, 3, turn)
@@ -26,7 +67,7 @@ for i in range(len(L)):
         while t < L[i]['end'] - .9: put(mus, pluck(29 + base + k, .2, 1.4), t, .5, 0, .3); t += 4 * B
         continue
     stop = L[-1]['end'] - .55 if i == len(L) - 1 else b
-    groove(a, stop, ch, tune(k, minor, 6), g=.62 if minor else .8, hats=not minor)
+    play(a, stop, ch, k, minor, .62 if minor else .8)
 end = L[-1]['end'] + .15      # the payoff: silence, then one small button
 for m, g in ((29, .8), (41, .5), (57, .3), (60, .3), (65, .3)): put(mus, pluck(m + base, .5, 1.6), tl['duration'] - .75, g * .7, 0, .4)
 bed = lambda n, lo, hi, wob: norm(band(R.standard_normal(n), lo, hi)) * (1 - wob + wob * np.interp(np.arange(n), np.linspace(0, n, 9), R.uniform(.3, 1, 9)))

@@ -10,7 +10,7 @@ import { textFaults } from '../world/story.mjs';
 
 const str = { type: 'string' }, obj = (p) => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false }), list = (items) => ({ type: 'array', items });
 const schema = obj({ topic: str, slug: str, hook: str, title: str, caption: str, tags: list(str), source: str,
-  look: obj({ name: str, rules: str, palette: list(str) }), hero: str, prop: str, scenes: list(obj({ say: str, see: str, move: str })) });
+  look: obj({ name: str, rules: str, palette: list(str) }), music: { type: 'string', enum: ['march', 'waltz', 'noir', 'musicbox', 'bossa', 'arcade'] }, hero: str, prop: str, scenes: list(obj({ say: str, see: str, move: str })) });
 
 /** What would make a film unusable, in words the writer can act on. */
 export function faults(s) {
@@ -30,8 +30,8 @@ export async function write(idea, { log = console.log } = {}) {
   const past = [...readHistory(), ...readQueue()], taken = new Set(past.map((h) => h.slug)), looks = past.filter((h) => h.look).slice(-20).map((h) => h.look);
   const used = past.map((h) => h.topic).filter(Boolean).slice(-150);
   const first = (idea ? `Write the film: ${idea}` : 'Find the idea yourself. Think of ten, each a habit that people who build software will recognise in themselves or in one particular colleague, and each resting on true stories you are sure of. Drop the ones that are merely interesting. Write the one somebody would send to that colleague without adding a word.') +
-    `\n\nAlready made, so find something else:\n${used.map((t) => `- ${t}`).join('\n') || '- nothing yet'}\n\nLooks already used, so invent one that could not be mistaken for any of them (another medium, period, palette and hero):\n${looks.map((l) => `- ${l}`).join('\n') || '- none yet'}` +
-    '\n\nGive `topic` (the idea in one plain line), `slug`, `hook` (the words on screen for two seconds, 24 characters at most, capitals), `title` (60 at most), `caption` for the post (180 to 900 characters, short paragraphs with blank lines, ' +
+    `\n\nAlready made, so find something else:\n${used.map((t) => `- ${t}`).join('\n') || '- nothing yet'}\n\nLooks already used, so invent one that could not be mistaken for any of them (another medium, period, palette, hero and music):\n${looks.map((l) => `- ${l}`).join('\n') || '- none yet'}` +
+    '\n\n`music` is the little band under the voice: a pompous march, a squeezebox waltz, sneaking noir jazz, a music box, a lazy bossa or an arcade machine. Take the one that makes the look funnier.\n\nGive `topic` (the idea in one plain line), `slug`, `hook` (the words on screen for two seconds, 24 characters at most, capitals), `title` (60 at most), `caption` for the post (180 to 900 characters, short paragraphs with blank lines, ' +
     'the useful part spelled out, one honest question, no links or hashtags), 4 to 6 `tags` and `source` (a real public document and its https address).';
   let last, note;
   for (let n = 1; n <= 4; n++) {
