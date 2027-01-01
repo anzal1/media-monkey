@@ -165,7 +165,7 @@ fib=mix(nt,rng(nt,ns(nt,26,4),.35,.65),(.20,.060,.010),(.62,.26,.045)); iris=mix
 eyes=[]
 for s in (-1,1):
     bm=bmesh.new(); bmesh.ops.create_uvsphere(bm,u_segments=48,v_segments=32,radius=.225); e=ob('eye',bm,bead,H+V((s*.275,-.755,.12)),smooth=True); parts.append(e); eyes.append(e)
-    l=blobs('lid',[(H+V((s*.27,-.685,.265)),.215,(1.06,.80,.36))],BR,.018,4); wool(l,420,.05,BR,.02,.004,seed=60+s); parts.append(l)
+    l=blobs('lid',[(H+V((s*.27,-.685,.265)),.215,(1.06,.80,.36))],BR,.018,4); lc=H+V((s*.275,-.72,.24)); [setattr(v,'co',v.co-lc) for v in l.data.vertices]; l.location=lc; wool(l,420,.05,BR,.02,.004,seed=60+s); parts.append(l)
     br=blobs('brow',limb(H+V((s*.17,-.80,.58)),H+V((s*.45,-.70,.50)),.030,.018,6),DK,.018,3); wool(br,260,.04,DK,.02,.0045,seed=70+s); parts.append(br)
 thr,_,_=mat('thread',Base_Color=(.03,.015,.01),Roughness=.8)
 parts.append(tube([H+V((-.25,-.90,-.25)),H+V((-.13,-.955,-.345)),H+V((.05,-.965,-.355)),H+V((.25,-.90,-.22))],.022,thr,'mouth')); nz=blobs('nose',[(H+V((0,-.925,-.10)),.075,(1.35,.6,.8))],DK,.015,3); wool(nz,250,.03,DK,.01,.004); parts.append(nz)
@@ -239,7 +239,7 @@ def pose(t):
     shoulder.rotation_euler=(key(k,[(0,1.05),(1.5,1.0),(2.35,-.05),(2.6,0)]),0,key(k,[(0,-.25),(1.5,-.2),(2.4,0)]))
     bl=max([1-abs(k-b)/.10 if abs(k-b)<.10 else 0 for b in (.75,2.0,3.25,3.5)]); op=key(k,[(2.15,0.),(2.6,1.)])
     eyes[1].scale=(1+.62*ez((op-.0)),1+.10*op,1+.62*ez(op))
-    for o,l in LH: o.location=l+V((0,-.06*bl,-.17*bl+.05*op)); o.scale=(1,1+.15*bl,1+.9*bl)
+    for i,(o,l) in enumerate(LH): q=bl*(1-op*i); o.location=l+V((0,-.13*q,-.12*q+.05*op)); o.scale=(1.06+.08*q,1+.45*q,1+2.1*q)
     loc,to=spl(t,CAM),spl(t,TO); co_.location=loc; co_.rotation_euler=(to-loc).to_track_quat('-Z','Y').to_euler(); bpy.context.view_layer.update()
     e=neck.matrix_world@V((.1,-.95,.55)); cam.dof.focus_distance=(e-loc).dot((to-loc).normalized())
 cam.lens=45; r.use_persistent_data=True
