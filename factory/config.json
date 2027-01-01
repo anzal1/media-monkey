@@ -109,7 +109,7 @@
       "effort": "low",
       "maxTokens": 24000
     },
-    "look": { "model": "claude-opus-5-5", "effort": "low", "maxTokens": 4000 },
+    "look": { "model": "claude-opus-5-5", "effort": "low", "maxTokens": 8000 },
     "factCheck": {
       "model": "claude-opus-5-5",
       "effort": "medium",

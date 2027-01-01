@@ -16,6 +16,7 @@ const story = kept('story.json');
 log(`"${story.hook}" in ${story.look.name}`); for (const [i, x] of story.scenes.entries()) console.log(`      ${i + 1}. ${x.say}`);
 
 const part = (text, name) => { const m = new RegExp(`===${name}===\\n([\\s\\S]*?)(?=\\n===[A-Z]+===|$)`).exec(text); return (m?.[1] || '').replace(/^```\w*\n|\n```\s*$/g, '').trim(); };
+const EDITS = 'Answer only with corrections, at most twelve, each in this form and nothing else, where the old text is copied exactly and occurs once (to add something, repeat the line it goes after):\n<<<<\nold text\n====\nnew text\n>>>>';
 /** Applies Claude's corrections: each names text that occurs once, and what goes in its place. */
 function patch(text, edits) {
   let n = 0;
@@ -47,9 +48,10 @@ const film = kept('hero.json') || await twice('hero', async () => {
   let f = get(await tell('hero', want)), name = path.join(dir, 'hero');
   const bad = await stills(f, test(f), 2, [0, 1, 2], name); log(`hero drawn${bad.length ? `: ${bad.join('; ')}` : ''}`);
   if (!f.hero || !f.prop) throw new Error('the hero came back empty');
-  const fix = await see('hero', `${want}\n\nThis is what you drew: the hero at rest, then with the right arm raised and head tilted, then with eyes shut.${bad.length ? ` Problems found: ${bad.join('; ')}.` : ''} Look hard, as an art director: is it a character people would love, are the joints attached, is the face clear at thumb size, does it belong to the look? Answer with the three parts again, improved.\n\n===DEFS===\n${f.defs}\n===HERO===\n${f.hero}\n===PROP===\n${f.prop}`, sheet(name, 3));
-  const g = get(fix); if (g.hero && g.prop && !(await stills(g, test(g), 2, [0, 1, 2], name)).length) { f = g; sheet(name, 3); }
-  save('hero.json', f); log('hero corrected'); return f;
+  const now = `===DEFS===\n${f.defs}\n===HERO===\n${f.hero}\n===PROP===\n${f.prop}`;
+  const fix = await see('correct', `${want}\n\nThis is what you drew: the hero at rest, then with the right arm raised and head tilted, then with eyes shut; the running object is beside them.${bad.length ? ` Problems found: ${bad.join('; ')}.` : ''} Look hard, as an art director: is it a character people would love, are the joints attached, is the face clear at thumb size, does it belong to the look? ${EDITS}\n\n${now}`, sheet(name, 3));
+  const [text, fixes] = patch(now, fix), g = get(text); if (fixes && g.hero && g.prop && !(await stills(g, test(g), 2, [0, 1, 2], name)).length) { f = g; sheet(name, 3); }
+  save('hero.json', f); log(`hero: ${fixes} corrections`); return f;
 });
 if (process.env.ONLY === 'hero') process.exit(0);
 
@@ -64,12 +66,12 @@ async function scene(x, i) {
     `Draw scene ${i + 1}, ${d.toFixed(2)} seconds long. Voice: "${x.say}"${when}\nWe see: ${x.see}\nMotion: ${x.move}\n\nAnswer with exactly four parts and nothing else:\n===DEFS===\ngradients, clips and symbols for this scene, ids starting with s${i + 1}-\n===LAYERS===\n<g data-depth="0.05">...</g> from far (0) to near (1.4)\n===CAMERA===\nJSON {"from":{"x":0,"y":0,"zoom":1},"to":{"x":60,"y":-20,"zoom":1.12}}, x and y in pixels up to 140, zoom 1 to 1.3\n===MOTION===\nthe JavaScript body of the function of t, d, p`;
   const get = (s) => { let camera = {}; try { camera = JSON.parse(part(s, 'CAMERA')); } catch { /* a still camera */ } return { defs: part(s, 'DEFS'), layers: part(s, 'LAYERS'), camera, motion: part(s, 'MOTION') }; };
   const at = [Math.min(0.5, d * 0.15), d * 0.5, d * 0.95];
-  let best = old || get(await tell('scene', want)); if (!best.layers) throw new Error('no picture came back'); let bad = await stills(film, best, d, at, name);
+  let best = old || get(await tell('scene', want)); if (!best.layers) throw new Error('no picture came back'); let bad = await stills(film, best, d, at, name); if (best.layers.length < 9000 && !old) log(`scene ${i + 1} is thin: ${best.layers.length}`);
   log(`scene ${i + 1} drawn${bad.length ? `: ${bad.join('; ')}` : ''}`);
-  for (let n = 0; n < 1 || (bad.length && n < 3); n++) {      // one round of corrections, more only while something is broken
+  for (let n = 0; (note && !n) || (bad.length && n < 3); n++) {      // look.mjs asks for the corrections, seeing the whole film; here only what is broken
     if (!bad.length || fs.existsSync(`${name}-0.jpg`)) {
       const now = `===DEFS===\n${best.defs}\n===LAYERS===\n${best.layers}\n===CAMERA===\n${JSON.stringify(best.camera)}\n===MOTION===\n${best.motion}`;
-      const ask2 = `${want}\n\nThe picture shows your scene at ${at.map((a) => a.toFixed(1) + ' s').join(', ')}.${[...bad, note].filter(Boolean).length ? ` Problems found: ${[...bad, note].filter(Boolean).join('; ')}.` : ''} Look at it as a hard art director seeing it on a phone. What is empty, stiff, unreadable, floating, cut off, wrongly scaled or badly lit? Is the joke clear with the sound off? Fix the worst things and enrich what is thin. Answer only with corrections, at most twelve, each in this form and nothing else, where the old text is copied exactly and occurs once:\n<<<<\nold text\n====\nnew text\n>>>>\n\n${now}`;
+      const ask2 = `${want}\n\nThe picture shows your scene at ${at.map((a) => a.toFixed(1) + ' s').join(', ')}.${[...bad, note].filter(Boolean).length ? ` Problems found: ${[...bad, note].filter(Boolean).join('; ')}.` : ''} Put those right first, without breaking what works. Then enrich whatever is still thin. ${EDITS}\n\n${now}`;
       const [text, fixes] = patch(now, fs.existsSync(`${name}-0.jpg`) ? await see('correct', ask2, sheet(name, 3)) : await tell('correct', ask2)), next = fixes ? get(text) : {}; log(`scene ${i + 1}: ${fixes} corrections`);
       if (next.layers) { for (const k of [0, 1, 2]) if (fs.existsSync(`${name}-${k}.jpg`)) fs.copyFileSync(`${name}-${k}.jpg`, `${name}.before-${k}.jpg`); const b = await stills(film, next, d, at, name); if (!b.length || bad.length) { best = next; bad = b; } else await stills(film, best, d, at, name); }
     }

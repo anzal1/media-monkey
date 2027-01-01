@@ -100,10 +100,13 @@ jobs:
         run: |
           mkdir -p made; MADE="made/$SLUG.mp4"; rm -f work/notes.json
           finish() { node factory/invent/film.mjs work "$MADE"; python3 factory/world/check_film.py "$MADE" work/story.timeline.json; }
-          finish
-          if ! node factory/invent/look.mjs "$MADE" work; then      # one chance to put the broken scenes right
-            [ -s work/notes.json ]; node factory/invent/draw.mjs work; finish; node factory/invent/look.mjs "$MADE" work
-          fi
+          finish; HOW=first
+          for round in 1 2 3; do      # the art director looks; what is weak is improved once, what is broken gets two more chances
+            if node factory/invent/look.mjs "$MADE" work $HOW; then OK=yes; break; fi
+            [ -s work/notes.json ] && [ "$round" -lt 3 ] || exit 1
+            node factory/invent/draw.mjs work; finish; HOW=
+          done
+          [ "$OK" = yes ]
           node factory/world/post-text.mjs work/story.json made
       - name: Save what it cost
         if: always() && steps.money.outputs.go

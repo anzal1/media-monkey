@@ -1,5 +1,5 @@
-// look.mjs film.mp4 dir: Claude looks over the finished film, three moments of every scene with captions and title in
-// place. Exit 1 when something looks broken, and notes.json says what, so draw.mjs can put those scenes right.
+// look.mjs film.mp4 dir [first]: Claude looks over the finished film, three moments of every scene with captions and title in
+// place. Exit 1 when scenes must be drawn again, and notes.json says what, so draw.mjs can put those scenes right.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,15 +14,18 @@ const sheets = lines.map((_, i) => {
   const out = path.join(tmp, `${i}.jpg`); ff('-i', path.join(tmp, `${i}-%d.png`), '-vf', 'tile=3x1:padding=6', '-frames:v', '1', '-q:v', '4', out); return out;
 });
 const o = (p) => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false });
-const schema = o({ problems: { type: 'array', items: o({ scene: { type: 'integer' }, what: { type: 'string' }, broken: { type: 'boolean' } }) } });
+const schema = o({ problems: { type: 'array', items: o({ scene: { type: 'integer' }, what: { type: 'string' }, grade: { type: 'string', enum: ['broken', 'weak', 'taste'] } }) } });
 const { problems } = JSON.parse(await ask({ label: 'look', batch: true, schema, prompt: [
   ...sheets.flatMap((f, i) => [{ type: 'text', text: `Scene ${i + 1}. Voice: "${story.scenes[i].say}" Meant to show: ${story.scenes[i].see}` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(f).toString('base64') } }]),
-  { type: 'text', text: `That is a finished drawn short film, three moments of each scene. Look: ${story.look.name}. The hero: ${story.hero}\nThe words in the lower part are captions and the big title at the top of scene 1 is the film's own; both are added on top.\n\n` +
-    'List what is wrong, scene by scene. Set broken to true only when an ordinary viewer would think the video is faulty or look away: an empty or half-drawn picture, the hero missing, torn apart, upside down or floating where it should stand, ' +
-    'writing that spills off its object, collides with the title or cannot be read, a captions band full of detail so the words are lost, something that reads as a weapon or as offensive, or a picture nobody could make sense of. ' +
-    'Say exactly what to change. Small matters of taste are broken false. An empty list is a fine answer.' },
+  { type: 'text', text: `That is a finished drawn short film, three moments of each scene. Look: ${story.look.name}. The hero: ${story.hero}\nThe words in the lower part are captions: they show two to four words at a time as they are spoken, so a line never appears whole. The big title at the top of scene 1 is the film's own. Both are added on top and are not yours to change.\n\n` +
+    'You are its art director, and hard to please. Go scene by scene and say what to change, at most three things a scene, each as an exact instruction to the animator (which thing, where to, how big, which colour, when). Grade each one:\n' +
+    'broken: an ordinary viewer would think the video is faulty or look away. An empty or half-drawn picture, the hero missing, sliced, torn apart or floating where they should stand, a face covered, writing that spills off its object or cannot be read, detail behind the captions so strong the words are lost, something that reads as a weapon or as offensive, or a picture nobody could make sense of.\n' +
+    'weak: it works but is not good enough to hang on a wall. Thin or empty areas, a stiff pose, nothing moving between the three moments, the hero too small to read, the same thing drawn twice, the joke unclear with the sound off, flat light.\n' +
+    'taste: anything smaller. A scene that is right needs no entry.' },
 ] }));
-for (const p of problems) console.log(`${p.broken ? 'BROKEN' : 'note'}: scene ${p.scene}: ${p.what}`);
-const notes = {}; for (const p of problems) if (p.broken) notes[p.scene] = [notes[p.scene], p.what].filter(Boolean).join('; ');
-fs.writeFileSync(path.join(dir, 'notes.json'), JSON.stringify(notes, null, 1)); const broken = Object.keys(notes).length;
-console.log(broken ? `${broken} scenes to put right` : 'looks fine'); process.exit(broken ? 1 : 0);
+for (const p of problems) console.log(`${p.grade}: scene ${p.scene}: ${p.what}`);
+const notes = {}, todo = problems.filter((p) => p.grade !== 'taste'), broken = new Set(problems.filter((p) => p.grade === 'broken').map((p) => p.scene));
+for (const p of todo) notes[p.scene] = [notes[p.scene], p.what].filter(Boolean).join('; ');
+fs.writeFileSync(path.join(dir, 'notes.json'), JSON.stringify(notes, null, 1));
+const wrong = process.argv[4] === 'first' ? Object.keys(notes).length : broken.size;      // the first look sends back what is weak too; after that only what is broken stops a film
+console.log(wrong ? `${wrong} scenes to put right` : 'looks fine'); process.exit(wrong ? 1 : 0);
