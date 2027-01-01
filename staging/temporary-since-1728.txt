@@ -1,0 +1,13 @@
+A ladder was already on a church ledge in Jerusalem in 1728. It is still there.
+
+Paris gave the Eiffel Tower a permit for twenty years. Then the tower started carrying radio antennas, and once something depended on it, nobody took it down.
+
+West Germany wrote its Basic Law in 1949 for a transitional period. Germany reunited in 1990, and the Basic Law is still in force.
+
+Your TODO comment works the same way.
+
+What to do on Monday: give every TODO a date and a ticket number. Then add a small check in CI that finds TODOs past their date and fails the build. A temporary fix should have a deadline that something actually enforces, not just a good intention.
+
+Honest question: what's the oldest "temporary" thing still running in your codebase, and what started depending on it?
+
+#technicaldebt #softwareengineering #programming #history #devlife
