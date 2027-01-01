@@ -466,7 +466,7 @@ export async function factCheck(script, { log = () => {} } = {}) {
     'You are a careful technical fact checker. Search the web before you answer, starting with the number or ' +
     'default most likely to be wrong or out of date. Below are the spoken beats of a short ' +
     'explainer video, each with the source it claims. Flag only (a) claims a reliable source shows are ' +
-    'FALSE (wrong algorithm or mode, wrong protocol, wrong number, wrong year, or the wrong city for a company or event) and (b) specific numbers or product ' +
+    'FALSE (wrong algorithm or mode, wrong protocol, wrong number, wrong year, the wrong city for a company or event, or an overclaim such as all, every, never, first or always when it was only some or only offered) and (b) specific numbers or product ' +
     'details stated as fact that no source supports. If you are not sure something is wrong, do not ' +
     'flag it; a checker that flips its verdict between runs is worse than a lenient one. Ignore ' +
     'simplifications and analogies that are fair for a general audience. Do not flag style. Flag a ' +
