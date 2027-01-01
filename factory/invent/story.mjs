@@ -12,6 +12,19 @@ const str = { type: 'string' }, obj = (p) => ({ type: 'object', properties: p, r
 const schema = obj({ topic: str, slug: str, hook: str, title: str, caption: str, tags: list(str), source: str,
   look: obj({ name: str, rules: str, palette: list(str) }), music: { type: 'string', enum: ['march', 'waltz', 'noir', 'musicbox', 'bossa', 'arcade'] }, hero: str, prop: str, scenes: list(obj({ say: str, see: str, move: str })) });
 
+/** What the films are about. They take turns, so three in a day are three different kinds. */
+export const LANES = {
+  tech: 'a true story from the history of computers, software or machines where something small, silly or forgotten did something enormous',
+  maths: 'a piece of maths that sounds like a lie and is true (chance, doubling, infinity, shuffling, shapes, queues, primes, averages that fool you), played out with everyday things',
+  habit: 'a habit that people who build or use software will recognise in themselves or in one particular colleague, proved with true stories from other times and places',
+  mind: 'a trick that the brain, the eye or a crowd plays on us every day, from a well established and repeated finding',
+  machine: 'how something everyone uses without thinking really works, or why it is strange (AI that makes things up, maps, search, passwords, the cloud, lifts, barcodes, GPS, the internet under the sea)',
+};
+/** The kind we have gone longest without. */
+export function nextLane(past) {
+  const last = (k) => past.map((h) => h.lane).lastIndexOf(k); return Object.keys(LANES).reduce((a, b) => (last(b) < last(a) ? b : a));
+}
+
 /** What would make a film unusable, in words the writer can act on. */
 export function faults(s) {
   const bad = textFaults(s), n = s.scenes.length, words = s.scenes.map((x) => x.say.trim().split(/\s+/).length), all = words.reduce((a, b) => a + b, 0);
@@ -29,7 +42,8 @@ const PAUSE = (n) => Array.from({ length: n }, (_, i) => (i === n - 1 ? 1.3 : i 
 export async function write(idea, { log = console.log } = {}) {
   const past = [...readHistory(), ...readQueue()], taken = new Set(past.map((h) => h.slug)), looks = past.filter((h) => h.look).slice(-20).map((h) => h.look);
   const used = past.map((h) => h.topic).filter(Boolean).slice(-150);
-  const first = (idea ? `Write the film: ${idea}` : 'Find the idea yourself. Think of ten, each a habit that people who build software will recognise in themselves or in one particular colleague, and each resting on true stories you are sure of. Drop the ones that are merely interesting. Write the one somebody would send to that colleague without adding a word.') +
+  const lane = nextLane(past);
+  const first = (idea ? `Write the film: ${idea}` : `This one is about ${LANES[lane]}.\n\nFind the idea yourself. Think of ten, each resting on facts you are sure of. Drop the ones everyone has already seen a video about, and the ones that are merely interesting. Write the one whose first line would stop a stranger, and that they would send to somebody without adding a word.`) +
     `\n\nAlready made, so find something else:\n${used.map((t) => `- ${t}`).join('\n') || '- nothing yet'}\n\nLooks already used, so invent one that could not be mistaken for any of them (another medium, period, palette, hero and music):\n${looks.map((l) => `- ${l}`).join('\n') || '- none yet'}` +
     '\n\n`music` is the little band under the voice: a pompous march, a squeezebox waltz, sneaking noir jazz, a music box, a lazy bossa or an arcade machine. Take the one that makes the look funnier.\n\nGive `topic` (the idea in one plain line), `slug`, `hook` (the words on screen for two seconds, 24 characters at most, capitals), `title` (60 at most), `caption` for the post (180 to 900 characters, short paragraphs with blank lines, ' +
     'the useful part spelled out, one honest question, no links or hashtags), 4 to 6 `tags` and `source` (a real public document and its https address).';
@@ -41,7 +55,7 @@ export async function write(idea, { log = console.log } = {}) {
     last = s; const bad = faults(s);
     if (bad.length) { log(`  draft ${n}: ${bad.join('; ')}`); note = bad.join('\n- '); continue; }
     const wrong = await factCheck({ hook: s.hook, beats: [...s.scenes.map((x) => x.say), s.caption.replace(/\s+/g, ' ')].map((text) => ({ text, source: s.source })) }, { log });
-    if (!wrong) { s.lines = s.scenes.map((x, i) => ({ id: `s${i + 1}`, say: x.say, after: PAUSE(s.scenes.length)[i] })); return s; }
+    if (!wrong) { s.lane = lane; s.lines = s.scenes.map((x, i) => ({ id: `s${i + 1}`, say: x.say, after: PAUSE(s.scenes.length)[i] })); return s; }
     note = wrong.map((x) => `${+x.beat > s.scenes.length ? 'the caption' : +x.beat ? `line ${x.beat}` : 'the hook'} says "${x.claim}", which is wrong. True: ${x.fix}`).join('\n- '); log(`  draft ${n}: ${note}`);
   }
   throw new Error('no usable film after 4 drafts');
@@ -50,5 +64,5 @@ export async function write(idea, { log = console.log } = {}) {
 if (process.argv[1] === import.meta.filename) {
   const [dir, idea] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
   const s = await write(idea); fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(s, null, 1) + '\n');
-  console.log(`"${s.hook}" in ${s.look.name}\n${s.scenes.map((x, i) => `  ${i + 1}. ${x.say}`).join('\n')}\n${s.slug}`);
+  console.log(`${s.lane}: "${s.hook}" in ${s.look.name}\n${s.scenes.map((x, i) => `  ${i + 1}. ${x.say}`).join('\n')}\n${s.slug}`);
 }

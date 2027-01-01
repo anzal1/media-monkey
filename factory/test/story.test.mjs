@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { nextPost, record } from '../world/post-state.mjs';
 import { postText } from '../world/post-text.mjs';
 import { textFaults } from '../world/story.mjs';
-import { faults } from '../invent/story.mjs';
+import { faults, nextLane, LANES } from '../invent/story.mjs';
 
 const W = path.join(import.meta.dirname, '..', 'world');
 const plan = (story) => {
@@ -81,4 +81,9 @@ test('an invented film is sent back for the faults that would show', () => {
   s.scenes[5].say += ' And a few more words.';
   assert.deepEqual(faults(s), []);
   assert.equal(faults({ ...s, hook: 'A HOOK THAT IS MUCH TOO LONG', scenes: s.scenes.slice(1) }).length, 3);
+});
+
+test('the kinds of film take turns', () => {
+  const past = [{ slug: 'old one' }], got = Object.keys(LANES).map(() => { const lane = nextLane(past); past.push({ lane }); return lane; });
+  assert.deepEqual(got, Object.keys(LANES)); assert.equal(nextLane(past), got[0]);
 });

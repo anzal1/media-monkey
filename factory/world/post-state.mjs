@@ -27,7 +27,7 @@ export function nextPost(queue, history, now = new Date()) {
 export function record(history, post, ids) {
   const seen = Object.fromEntries(Object.entries(ids).filter(([, v]) => v));
   const old = history.find((h) => h.slug === post.slug);
-  const entry = { slug: post.slug, topic: post.topic, hook: post.hook, source: 'world', lang: 'en', ...(post.look ? { look: post.look } : {}), ...old, ...seen };
+  const entry = { slug: post.slug, topic: post.topic, hook: post.hook, source: 'world', lang: 'en', ...(post.look ? { look: post.look, lane: post.lane } : {}), ...old, ...seen };
   return old ? history.map((h) => (h === old ? entry : h)) : [...history, entry];
 }
 
@@ -44,8 +44,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (cmd === 'next') {
     console.log(Object.entries(nextPost(readQueue(a), read(b), c ? new Date(c) : undefined)).map(([k, v]) => `${k}=${v}`).join('\n'));
   } else if (cmd === 'add') {
-    const { slug, topic, hook, look } = read(b);
-    write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, ...(look ? { look } : {}), added: new Date().toISOString().slice(0, 10) }]);
+    const { slug, topic, hook, look, lane } = read(b);
+    write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, ...(look ? { look, lane } : {}), added: new Date().toISOString().slice(0, 10) }]);
   } else if (cmd === 'record') {
     const post = read(c), ids = Object.fromEntries(pairs.map((p) => p.split(/=(.*)/s).slice(0, 2)));
     write(b, record(read(b), post, ids));
