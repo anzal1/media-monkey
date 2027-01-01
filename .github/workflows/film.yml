@@ -1,11 +1,10 @@
-name: Make the next film
+name: Make a flat film (by hand only)
 
 # Claude finds an idea, writes it, invents a look for it and draws every scene as code; then it is voiced, animated,
 # scored and looked over, and put in the queue. Posts nothing: "Post the next film" does that. One machine, one film.
+# Replaced by "Make a puppet film" on 2 Jan 2027; kept as a spare.
 # Claude is asked through the batch queue, at half price, so most of the time here is waiting.
 on:
-  schedule:
-    - cron: "7 1,5,9,13,17,21 * * *"   # makes one when fewer than six are waiting
   workflow_dispatch:
     inputs:
       idea:

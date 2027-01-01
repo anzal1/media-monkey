@@ -126,7 +126,7 @@
     }
   },
   "budget": {
-    "perRunUsd": 3.0,
+    "perRunUsd": 4.5,
     "dailyUsd": 9.0,
     "monthlyUsd": 150.0
   }

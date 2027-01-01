@@ -1,7 +1,7 @@
 /*
  * post-state.mjs: which finished film goes out next, and what has already been posted.
  *   next   <queue.json> <history.json> [day]       prints slug=, ig=yes|no, yt=yes|no, slot= and why=
- *   add    <queue.json> <post.json>                puts a finished film at the end of the queue
+ *   add    <queue.json> <post.json> [puppet]       puts a finished film at the end of the queue, a puppet film ahead of all flat ones
  *   record <queue.json> <history.json> <post.json> k=v [...]   saves the post ids, takes the film off the queue
  *   stale  <history.json>                          prints films posted over 3 days ago, their files can go
  * post.json is what post-text.mjs wrote beside the film: slug, topic, hook, title, tags.
@@ -34,6 +34,11 @@ export function record(history, post, ids) {
 export const stale = (history, now = new Date()) => history
   .filter((h) => h.source === 'world' && h.publishedAt && now - new Date(h.publishedAt) > 3 * DAY).map((h) => h.slug);
 
+export function add(queue, post, kind) {
+  const rest = queue.filter((q) => q.slug !== post.slug), flat = rest.findIndex((q) => q.kind !== 'puppet');
+  rest.splice(kind === 'puppet' && flat >= 0 ? flat : rest.length, 0, { ...post, ...(kind ? { kind } : {}) }); return rest;
+}
+
 // an unreadable history must stop the post, not look empty; only a queue that does not exist yet is empty
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
@@ -45,7 +50,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.log(Object.entries(nextPost(readQueue(a), read(b), c ? new Date(c) : undefined)).map(([k, v]) => `${k}=${v}`).join('\n'));
   } else if (cmd === 'add') {
     const { slug, topic, hook, look, lane } = read(b);
-    write(a, [...readQueue(a).filter((q) => q.slug !== slug), { slug, topic, hook, ...(look ? { look, lane } : {}), added: new Date().toISOString().slice(0, 10) }]);
+    write(a, add(readQueue(a), { slug, topic, hook, ...(look ? { look, lane } : {}), added: new Date().toISOString().slice(0, 10) }, c));
   } else if (cmd === 'record') {
     const post = read(c), ids = Object.fromEntries(pairs.map((p) => p.split(/=(.*)/s).slice(0, 2)));
     write(b, record(read(b), post, ids));

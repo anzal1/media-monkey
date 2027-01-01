@@ -2,6 +2,7 @@ name: Make a puppet film
 
 # The felt monkey, photographed. Claude writes the film and builds every set as code (one machine), sixteen machines take the
 # pictures, one puts them together with voice, music and captions. Posts nothing: "Post the next film" does that.
+# The heartbeat starts one whenever fewer than six are waiting.
 on:
   workflow_dispatch:
     inputs:
@@ -11,6 +12,8 @@ on:
         description: "Kind of film (empty: whichever is due)"
         type: choice
         options: ["", tech, maths, habit, mind, machine]
+      resume_run:
+        description: "Carry on with the film an earlier run did not finish (its run id)"
   push:
     branches: [revive, puppet-practice]
     paths: [factory/puppet/film-request.json]   # practice: makes the film, keeps it out of the queue
@@ -32,6 +35,7 @@ jobs:
     permissions:
       contents: write   # what the run cost
       id-token: write   # signs in to Claude
+      actions: read     # fetches an earlier run's work
     outputs:
       slug: ${{ steps.story.outputs.slug }}
     env:
@@ -58,8 +62,7 @@ jobs:
           node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
           { echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json"; echo "MEDIAMONKEY_QUEUE=$RUNNER_TEMP/queue.json"
             echo "MEDIAMONKEY_LEDGER=$RUNNER_TEMP/spend.json"; echo "MEDIAMONKEY_RUN_ID=${{ github.run_id }}-${{ github.run_attempt }}"; } >> "$GITHUB_ENV"
-          WAITING=$(jq length "$RUNNER_TEMP/queue.json"); echo "$WAITING films waiting"
-          if [ "${{ github.event_name }}" = schedule ] && [ "$WAITING" -ge 6 ]; then echo "enough for now"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: steps.memory.outputs.go
         with:
@@ -80,6 +83,9 @@ jobs:
         run: |
           NEED=2; [ "${{ github.event_name }}" != push ] || NEED=$(jq -r 'if .work then 0.3 else 2 end' factory/puppet/film-request.json)      # sets already built cost next to nothing
           if NEED=$NEED MEDIAMONKEY_LEDGER="$RUNNER_TEMP/spend.json" node -e "import('./factory/llm.mjs').then((m) => process.exit(m.room(+process.env.NEED) ? 0 : 1))"; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "not today"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.money.outputs.go && inputs.resume_run
+        with: { name: work, path: work, run-id: "${{ inputs.resume_run }}", github-token: "${{ github.token }}" }
       - name: Write the film and check its facts
         id: story
         if: steps.money.outputs.go
@@ -162,4 +168,4 @@ jobs:
         with: { name: film, path: made, retention-days: 14 }
       - name: Put it in the queue
         if: github.event_name != 'push'
-        run: factory/world/enqueue.sh made "$SLUG"
+        run: factory/world/enqueue.sh made "$SLUG" puppet

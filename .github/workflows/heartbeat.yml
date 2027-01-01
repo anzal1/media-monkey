@@ -11,7 +11,7 @@ on:
 
 permissions:
   contents: read
-  actions: write   # starts "Post the next film" and the next beat
+  actions: write   # starts "Post the next film", "Make a puppet film" and the next beat
 
 concurrency:
   group: heartbeat   # one beating, at most one waiting behind it
@@ -38,6 +38,12 @@ jobs:
           [ "$SAY" = post ] || exit 0
           BUSY=$(gh run list -w post.yml -L 10 --json status --jq '[.[] | select(.status != "completed")] | length')
           if [ "$BUSY" != 0 ]; then echo "already on its way"; else gh workflow run post.yml --ref main -f publish=true -f timed=true; fi
+      - name: Is it time to make another film
+        if: always()
+        run: |
+          gh run list -w puppet.yml -b main -L 10 --json status,createdAt > "$RUNNER_TEMP/runs.json"
+          SAY=$(node factory/beat.mjs film "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/runs.json"); echo "$SAY"
+          [ "$SAY" != film ] || gh workflow run puppet.yml --ref main
       - name: Start the next beat
         if: always()
         run: for i in 1 2 3 4 5; do gh workflow run heartbeat.yml --ref main && exit 0; sleep $((i * 10)); done; exit 1

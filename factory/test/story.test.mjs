@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { nextPost, record } from '../world/post-state.mjs';
-import { beat } from '../beat.mjs';
+import { add, nextPost, record } from '../world/post-state.mjs';
+import { beat, nextFilm } from '../beat.mjs';
 import { postText } from '../world/post-text.mjs';
 import { textFaults } from '../world/story.mjs';
 import { faults, nextLane, LANES } from '../invent/story.mjs';
@@ -87,6 +87,15 @@ test('an invented film is sent back for the faults that would show', () => {
 test('the kinds of film take turns', () => {
   const past = [{ slug: 'old one' }], got = Object.keys(LANES).map(() => { const lane = nextLane(past); past.push({ lane }); return lane; });
   assert.deepEqual(got, Object.keys(LANES)); assert.equal(nextLane(past), got[0]);
+});
+
+test('puppet films go out before flat ones, and one is started only when it is needed', () => {
+  let q = [{ slug: 'flat' }]; for (const s of ['p1', 'p2']) q = add(q, { slug: s }, 'puppet'); q = add(q, { slug: 'flat 2' });
+  assert.deepEqual(q.map((x) => x.slug), ['p1', 'p2', 'flat', 'flat 2']);
+  const now = new Date('2027-01-02T12:00:00Z'), ran = (h, status = 'completed') => ({ status, createdAt: new Date(now - h * 36e5).toISOString() });
+  assert.equal(nextFilm(q, [], now), 'film'); assert.equal(nextFilm(q, [ran(4)], now), 'film');
+  for (const runs of [[ran(1)], [ran(5, 'in_progress')]]) assert.notEqual(nextFilm(q, runs, now), 'film');
+  assert.notEqual(nextFilm(Array(6).fill({ kind: 'puppet' }), [], now), 'film');
 });
 
 test('a beat every 20 to 35 minutes never lets a slot go by', () => {   // 1 Jan: GitHub's timers went quiet and one was missed
