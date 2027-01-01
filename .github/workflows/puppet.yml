@@ -1,0 +1,35 @@
+name: Puppet timing (test, publishes nothing)
+
+# Times the handmade puppet look on a free machine, at a few settings.
+on:
+  push:
+    branches: [revive]
+    paths: [factory/puppet/time-request.txt]
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ["scale=100 n=24", "scale=100 n=12", "scale=67 n=24", "scale=67 n=16"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: bpy-5.2.6
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
+          pip install -q bpy==5.2.6 numpy pillow
+      - run: python factory/puppet/board.py && python factory/puppet/film.py -- out=frames t=2.8,2.84,4.6 f=.10 env=.45 ev=.25 ${{ matrix.set }} | grep --line-buffered -E "FRAME|Error"
+      - run: echo "name=$(echo '${{ matrix.set }}' | tr -dc 'a-z0-9')" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ env.name }}", path: frames, retention-days: 3 }
