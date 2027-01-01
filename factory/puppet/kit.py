@@ -1,11 +1,11 @@
 """kit.py: the workshop. Materials, shapes, lights and a lens for sets that look photographed. One unit is about a centimetre,
 the monkey is 3.3 tall, x goes right, y goes away from us, z goes up. Everything a set may use is listed in maker.md."""
-import bpy, bmesh, math, os, random, re
+import bpy, bmesh, math, os, random, re, sys
 from mathutils import Vector as V, Matrix as M, Quaternion, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__)); FONTS = HERE + '/../../assets/fonts/'
 SKIES = bpy.utils.resource_path('LOCAL') + '/datafiles/studiolights/world/'
-R = random.Random(7); things, lights, flurries, actors = [], [], [], []; _mats = {}; sc = None
+R = random.Random(7); things, lights, flurries, actors = [], [], [], []; _mats = {}; sc = None; still = False      # no blinking while the stills are judged
 
 
 def reset():
@@ -149,7 +149,11 @@ def mat(kind, color=None, **k):
 # ---------- things ----------
 class Thing:
     """Anything placed on the set. at, turn and size return the thing, so they chain. keys makes it move."""
-    def __init__(s, o): s.o = o; s.k = {}; s.held = None; things.append(s)
+    def __init__(s, o):
+        s.o = o; s.k = {}; s.held = None; s.line = 0; things.append(s); f = sys._getframe(1)
+        while f:      # the line of the set it was made on, outermost last, so the maker can be told where it ended up
+            if f.f_code.co_filename.startswith('scene-'): s.line = f.f_lineno
+            f = f.f_back
     def at(s, x=0, y=0, z=0): s.o.location = (x, y, z); return s
     def turn(s, x=0, y=0, z=0): s.o.rotation_euler = tuple(map(math.radians, (x, y, z))); return s
     def size(s, k): s.o.scale = k if isinstance(k, (tuple, list)) else (k,) * 3; return s
@@ -245,6 +249,10 @@ def ground(w, d, m, bumps=0, scale=.5):
     bm = bmesh.new(); n = 120 if bumps else 1; bmesh.ops.create_grid(bm, x_segments=n, y_segments=n, size=.5)
     for v in bm.verts:
         x, y = v.co.x * w, v.co.y * d; f = soft((math.hypot(x, y) - 1.6) / 3.5); v.co = (x, y, bumps * f * (noise.noise(V((x * scale, y * scale, 3))) + .4 * noise.noise(V((x * scale * 3, y * scale * 3, 7)))) + (.1 * bumps * noise.noise(V((x * 1.3, y * 1.3, 1)))) * f)
+    if not m.name.startswith(('water', 'glass')):      # a floor that mirrors the light behind him burns a white patch into the picture
+        m = m.copy()
+        for q in m.node_tree.nodes:
+            if q.type == 'BSDF_PRINCIPLED': q.inputs['Specular IOR Level'].default_value = .16; q.inputs['Coat Weight'].default_value = 0
     return Thing(_ob('ground', bm, m, 0, bool(bumps)))
 def book(w, d, h, color, title='', face='Jost', ink='#e8c677'):
     """lies flat, spine towards us; w is the length of the spine, h how thick it is"""
@@ -327,6 +335,9 @@ def sparkle(many=20, x=(-12, 12), y=(13, 26), z=(-.5, 10), colors=('#ffb060', '#
     for _ in range(many): ball(q.uniform(.05, .12), mat('glow', q.choice(colors), power=power)).at(q.uniform(*x), q.uniform(*y), q.uniform(*z))
 
 
+LOOK = 'AgX - Medium High Contrast'
+
+
 # ---------- the lens ----------
 class Lens:
     """Aimed the way a photographer thinks: what it looks at, how much height it takes in, from which side and how high up."""
@@ -350,4 +361,4 @@ def develop(scale=100, samples=24, ev=0.):
         pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices(); cy.device = 'GPU'
         for d in pr.devices: d.use = d.type == 'METAL'
     r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, scale; cy.samples = samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .02; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces = 8; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 6
-    sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = ev; r.image_settings.file_format = 'PNG'; r.use_persistent_data = True
+    sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = LOOK; sc.view_settings.exposure = ev; r.image_settings.file_format = 'PNG'; r.use_persistent_data = True

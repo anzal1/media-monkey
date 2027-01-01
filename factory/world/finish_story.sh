@@ -21,6 +21,8 @@ GRADE="[0:v]scale=1080:1920:flags=lanczos:in_color_matrix=bt601,format=gbrp,spli
 [a][g]blend=all_mode=screen:all_opacity=0.40,unsharp=5:5:0.5,vignette=PI/11,curves=all='0/0 0.22/0.215 0.5/0.535 0.78/0.81 1/1',vibrance=intensity=0.10,noise=alls=2:allf=t,format=gbrp[p];"
 # Drawn films arrive with their own light and colour: only a breath of paper grain.
 [ "${LOOK:-}" = drawn ] && GRADE="[0:v]scale=1080:1920:flags=lanczos:in_color_matrix=bt601,format=gbrp,noise=alls=3:allf=t,format=gbrp[p];"
+# Puppet films are photographs already: deeper colour and blacks, a soft vignette, a little film grain.
+[ "${LOOK:-}" = puppet ] && GRADE="[0:v]scale=1080:1920:flags=lanczos,eq=saturation=1.22:contrast=1.07:brightness=-0.02,curves=all='0/0 0.25/0.225 0.6/0.61 1/0.985',vignette=PI/9,noise=alls=5:allf=t,format=gbrp[p];"
 ffmpeg -v error -y -i "$1" -i "$2" -loop 1 -t 2.0 -framerate 24 -i "$TMP/hook.png" -i "$TMP/words.mov" -filter_complex "
 $GRADE
 [2:v]fade=out:st=1.75:d=0.2:alpha=1[h];[p][h]overlay=eof_action=pass:format=gbrp[q];[q][3:v]overlay=0:1360:eof_action=pass:format=gbrp,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v];

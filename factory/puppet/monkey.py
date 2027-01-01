@@ -7,14 +7,14 @@ from kit import Thing, _melt, _ob, mat, wool, tube, real, key, soft, rgb
 H = V((0, -.06, 2.42)); UP, LOW = .62, .70      # middle of the head; upper arm and forearm
 # eyes: size, lid closed 0 to 1, brow height, brow slant (plus is worried, minus is cross), one brow higher, mouth
 FACES = {'calm': (1, .06, 0, 0, 0, 'smile'), 'happy': (1.03, .05, .05, .1, 0, 'grin'), 'shock': (1.30, -.2, .15, .15, 0, 'o'), 'worry': (1.08, 0, .05, .55, 0, 'wobble'), 'sad': (1, .34, 0, .6, 0, 'sad'), 'smug': (1, .46, .02, -.1, .11, 'smirk'),
-         'cross': (1, .26, -.06, -.5, 0, 'flat'), 'doubt': (1, .42, -.01, -.1, .09, 'flat'), 'asleep': (1, 1, -.02, .1, 0, 'flat'), 'shout': (1.12, -.1, .1, -.3, 0, 'big'), 'proud': (1, .78, .05, .15, 0, 'smile')}
+         'cross': (1, .26, -.06, -.5, 0, 'flat'), 'doubt': (1, .42, -.01, -.1, .09, 'flat'), 'asleep': (1, 1, -.02, .1, 0, 'flat'), 'shout': (1.12, -.1, .1, -.3, 0, 'big'), 'proud': (1, .30, .05, .15, 0, 'smile')}
 HANDS = {'rest': (.80, -.28, .86), 'hip': (.74, -.30, .98), 'up': (1.30, -.25, 2.45), 'wave': (1.34, -.35, 2.15), 'out': (1.55, -.45, 1.55), 'point': (.95, -1.15, 1.75), 'chest': (.34, -.84, 1.30), 'chin': (.30, -1.10, 1.62), 'belly': (.30, -.86, .95), 'cheek': (.72, -.95, 1.98), 'offer': (.60, -1.20, 1.35), 'eyes': (.34, -1.16, 2.38), 'head': (1.02, -.50, 2.66), 'shrug': (1.25, -.55, 1.45)}
 limb = lambda a, b, ra, rb, n=12: [(V(a).lerp(V(b), i / n), ra + (rb - ra) * i / n, (1, 1, 1)) for i in range(n + 1)]
 
 
 class Monkey:
     def __init__(s, fur='#6d4526', skin='#cba985', tuft=True, thin=1., seed=3):
-        s.k, s.tr, s.held = {}, [], []; j = random.Random(seed); s.wob = [(j.gauss(0, 1), j.gauss(0, 1), j.gauss(0, 1)) for _ in range(400)]; s.seed = seed
+        s.k, s.held, s.hat = {}, [], False; j = random.Random(seed); s.wob = [(j.gauss(0, 1), j.gauss(0, 1), j.gauss(0, 1)) for _ in range(400)]; s.seed = seed
         BR, CR, DK = mat('wool', fur), mat('wool', skin), mat('wool', '#3a2418'); c = lambda n: n * thin
         e = lambda n, p, at: s._piv(n, p, at)
         s.root = e('monkey', None, (0, 0, 0)); s.neck = e('neck', s.root, (0, 0, 1.85)); s.parts = {'body': s.root, 'head': s.neck}
@@ -87,7 +87,7 @@ class Monkey:
     def wear(s, thing, on='head'):
         """on 'head' the origin is the middle of the head, on 'body' it is the ground between the feet"""
         thing.o.parent = s.parts[on]
-        if on == 'head': thing.o.location = V(thing.o.location) + H - s.neck.location
+        if on == 'head': s.hat = True; thing.o.location = V(thing.o.location) + H - s.neck.location
         return s
 
     def eyes_at(s): return s.neck.matrix_world @ (H - s.neck.location + V((0, -.95, .12)))
@@ -111,10 +111,10 @@ class Monkey:
         if i and k - fs[i][0] < .3: u = kit.pop((k - fs[i][0]) / .25); o = FACES[fs[i - 1][1]]; es, lid, bz, bt, one = (p + (q - p) * u for p, q in zip(o[:5], (es, lid, bz, bt, one)))
         for n, os_ in s.mouths.items():
             for o in os_: o.hide_render = o.hide_viewport = n != mouth
-        bl = s.k.get('blink') or [.9 + 2.7 * n + (s.seed * .37 + n * .61) % 1.1 for n in range(12)]; shut = max([1 - abs(k - b) / .125 if abs(k - b) < .12 else 0 for b in [*bl, *[f[0] + .02 for f in fs[1:] if f[1] != 'shock']]] or [0]); q = max(lid, shut)
+        bl = s.k.get('blink') or [.9 + 2.7 * n + (s.seed * .37 + n * .61) % 1.1 for n in range(12)]; shut = max([1 - abs(k - b) / .125 if abs(k - b) < .12 else 0 for b in [*bl, *[f[0] + .02 for f in fs[1:] if f[1] != 'shock']]] or [0]) * (not kit.still); q = max(lid, shut)
         for o in s.eyes: o.scale = (es, 1 + (es - 1) * .4, es); o.rotation_euler = (ep, 0, ey + turning)
         for i, o in enumerate(s.lids): o.scale = (es,) * 3; o.rotation_euler = (math.radians(-58 + 128 * q), (bt * .30 * (1 if i else -1)) * (1 - q), 0)
-        for q, (o, l) in zip((-1, 1), s.brows): z = bz * .8 + (one if q > 0 else 0) + .30 * (es - 1) - .03 * shut; o.location = l + V((0, .45 * max(0, z), z)); o.rotation_euler = (0, bt * q * 1.15, 0)
+        for q, (o, l) in zip((-1, 1), s.brows): z = bz * .8 + (one if q > 0 else 0) + .30 * (es - 1) - .03 * shut; z = min(z * .4, .01) - .07 if s.hat else z; o.location = l + V((0, .45 * max(0, z), z)); o.rotation_euler = (0, bt * q * 1.15, 0)
         # two-bone arms: the hands go where they are told, the elbows find their own way
         for i, (q, n) in enumerate(((-1, 'left'), (1, 'right'))):
             v = lambda x: V((HANDS[x][0] * q, *HANDS[x][1:])) if isinstance(x, str) else V(x); ks = [(a[0], tuple(v(a[1])), *a[2:]) for a in s.k.get(n, [(0, 'rest')])]; to = V(key(k, ks, 'pop')) + V((w[i], w[2 - i], w[1])) * .006 + V((0, 0, .012 * math.sin(k * 2.2 + i)))

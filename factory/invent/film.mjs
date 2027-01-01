@@ -28,5 +28,5 @@ fs.writeFileSync(path.join(dir, 'clips.txt'), sc.map((_, i) => `file 'clip-${i +
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', path.join(dir, 'clips.txt'), '-c', 'copy', path.join(dir, 'world.mp4')]);
 }
 execFileSync('python3', [path.join(import.meta.dirname, 'sound.py'), dir, path.join(dir, 'sound.wav')], { stdio: 'inherit' });
-execFileSync(path.join(import.meta.dirname, '../world/finish_story.sh'), [path.join(dir, 'world.mp4'), path.join(dir, 'sound.wav'), story.hook, out, path.join(dir, 'story.timeline.json')], { stdio: 'inherit', env: { ...process.env, LOOK: 'drawn' } });
+execFileSync(path.join(import.meta.dirname, '../world/finish_story.sh'), [path.join(dir, 'world.mp4'), path.join(dir, 'sound.wav'), story.hook, out, path.join(dir, 'story.timeline.json')], { stdio: 'inherit', env: { ...process.env, LOOK: PUPPET ? 'puppet' : 'drawn' } });
 console.log(`film ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);

@@ -3,6 +3,7 @@
   frames dir part parts out   every frame of the film that falls to this machine, as out/00001.png ..."""
 import sys, os, ast, json, math, time, random, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
 import bpy, kit, monkey
 from mathutils import Vector as V
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; mode, D = args[0], args[1]; FPS = 24
@@ -66,6 +67,13 @@ def look(sc, hero, cam, t):
     say = f'{t:.1f} s: his head is {size:.0f} px tall with the eyes at ({x:.0f}, {y:.0f})'
     f = hero.neck.matrix_world.to_quaternion() @ V((0, -1, 0)); away = math.degrees(f.angle(c.location - eye)); say += f', his face turned {away:.0f} degrees from the lens'
     if not (60 < x < 1020 and 120 < y < 1380): bad.append(f'at {t:.1f} s his face is out of the picture or under the captions, at ({x:.0f}, {y:.0f})')
+    elif x - .36 * size < 0 or x + .36 * size > 1080: bad.append(f'at {t:.1f} s part of his head is cut off at the {"left" if x < 540 else "right"} edge: his eyes are at x {x:.0f} and his head is {size:.0f} wide')
+    near = n = 0; m = c.matrix_world
+    for u in range(8):
+        for w in range(14):
+            q = m @ V((((u + .5) / 8 - .5) * h * 1080 / 1920 * -p.z, (.5 - (w + .5) / 14 + cam.c.shift_y) * h * -p.z, p.z)); o, z = ray(sc, c.location, q, clear); n += 1
+            if o and not own(o, hero) and not o.name.startswith('ground') and z < .6 * (q - c.location).length: near += 1
+    if near > .3 * n: bad.append(f'at {t:.1f} s things very close to the lens cover {near * 100 // n} percent of the picture: one edge only, at most 20 percent')
     o, _ = ray(sc, c.location, eye, lambda o: own(o, hero) or clear(o))
     if o: bad.append(f'at {t:.1f} s his face is hidden behind a {o.name.split(".")[0]} ({o.data.materials[0].name.split(".")[0] if getattr(o.data, "materials", None) and o.data.materials and o.data.materials[0] else "plain"})')
     fwd = c.matrix_world.to_quaternion() @ V((0, 0, -1)); o, z = ray(sc, c.location, c.location + fwd * 400, lambda o: clear(o) or o.type != 'MESH')
@@ -77,10 +85,37 @@ def look(sc, hero, cam, t):
     return say, bad
 
 
+def burnt(rep, name, t):
+    im = bpy.data.images.load(name); a = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(a); a = a.reshape(im.size[1], im.size[0], -1)[::-1, :, :3].min(2); bpy.data.images.remove(im); w = a > .90
+    if w.mean() > .05: ys, xs = np.nonzero(w); k = 1080 / a.shape[1]; rep['bad'].append(f'at {t:.1f} s {w.mean() * 100:.0f} percent of the picture is burnt white, around x {np.median(xs) * k:.0f}, y {np.median(ys) * k:.0f}: darken that colour or turn the light away')
+
+
+def chart(sc, cam, pose, ts):
+    """where everything landed in the picture, by the line of code that made it"""
+    tops = {}
+    for x in kit.things:
+        try:
+            if x.line and not x.o.parent and x.o.name in sc.objects: tops.setdefault(x.line, []).append(x.o)
+        except ReferenceError: pass      # was melted into something else
+    seen, c, h = {}, cam.o, 36 / cam.c.lens
+    for n, t in enumerate(ts):
+        pose(t); inv = c.matrix_world.inverted()
+        for line, os_ in tops.items():
+            for o in os_[:40]:
+                q = [inv @ m.matrix_world @ V(b) for m in (o, *o.children_recursive) if m.type in ('MESH', 'CURVE', 'FONT') and not m.hide_render for b in m.bound_box]; q = [p for p in q if p.z < -.05]
+                if not q: continue
+                xs, ys = [540 + p.x / -p.z / h * 1920 for p in q], [960 - p.y / -p.z / h * 1920 + cam.c.shift_y * 1920 for p in q]; a, b, e, f = max(-400, min(xs)), min(1480, max(xs)), max(-400, min(ys)), min(2320, max(ys))
+                if b < 0 or a > 1080 or f < 0 or e > 1920: continue
+                area = (min(b, 1080) - max(a, 0)) * (min(f, 1920) - max(e, 0)); k = seen.setdefault(line, {}); old = k.get(n)
+                if not old or area > old[0]: k[n] = (area, f'x {a:.0f} to {b:.0f}, y {e:.0f} to {f:.0f}')
+    big = sorted(seen, key=lambda l: -max(v[0] for v in seen[l].values()))[:26]; when = ('start', 'middle', 'end')
+    return [f'line {l}: ' + '; '.join(f'{when[n]} {v[1]}' for n, v in sorted(seen[l].items())) for l in sorted(big)], [l for l in sorted(tops) if l not in seen]
+
+
 def expose(sc, pose, ts, mood):
     """meters the light like a camera would, so no set comes out too dark or washed out"""
     import numpy as np
-    want = {'day': .37, 'evening': .28, 'night': .19}.get(mood, .30); r = sc.render; kit.develop(10, 16); r.image_settings.file_format = 'OPEN_EXR'; ims = []
+    want = {'day': .33, 'evening': .26, 'night': .18}.get(mood, .28); r = sc.render; kit.develop(10, 16); r.image_settings.file_format = 'OPEN_EXR'; ims = []
     for n, t in enumerate(ts): pose(t); r.filepath = f'{D}/meter-{os.getpid()}-{n}.exr'; bpy.ops.render.render(write_still=True); ims.append(bpy.data.images.load(r.filepath))
     ev = 0; r.image_settings.file_format = 'PNG'; png = f'{D}/meter-{os.getpid()}.png'
     for _ in range(6):
@@ -102,9 +137,9 @@ if mode == 'check':
         away = [float(s.split('turned ')[1].split()[0]) for s in rep['say'] if 'turned ' in s]
         if sum(a > 65 for a in away) > 1: rep['bad'].append('we hardly see his face: it is turned more than 65 degrees from the lens in most of the scene')
         if space.get('tiny'): rep['bad'] = [b for b in rep['bad'] if 'feet' in b]
-        rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(int(args[3]) if len(args) > 3 else 40, 20, rep['ev'])
-        for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True)
-        rep['things'] = len(sc.objects)
+        kit.still = True; rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(int(args[3]) if len(args) > 3 else 40, 20, rep['ev'])
+        for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True); burnt(rep, sc.render.filepath, t)
+        rep['things'] = len(sc.objects); rep['chart'], rep['unseen'] = chart(sc, cam, pose, ts)
     except Exception as e:
         rep['error'] = f'{type(e).__name__}: {e}'; rows = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith('.py') and f.filename.split('/')[-1].startswith(('scene-', 'hero'))]
         if rows: rep['error'] += f' (line {rows[-1].lineno} of {rows[-1].filename.split("/")[-1]})'

@@ -78,7 +78,8 @@ jobs:
         id: money
         if: steps.memory.outputs.go
         run: |
-          if MEDIAMONKEY_LEDGER="$RUNNER_TEMP/spend.json" node -e "import('./factory/llm.mjs').then((m) => process.exit(m.room(2) ? 0 : 1))"; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "not today"; fi
+          NEED=2; [ "${{ github.event_name }}" != push ] || NEED=$(jq -r 'if .work then 0.3 else 2 end' factory/puppet/film-request.json)      # sets already built cost next to nothing
+          if NEED=$NEED MEDIAMONKEY_LEDGER="$RUNNER_TEMP/spend.json" node -e "import('./factory/llm.mjs').then((m) => process.exit(m.room(+process.env.NEED) ? 0 : 1))"; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "not today"; fi
       - name: Write the film and check its facts
         id: story
         if: steps.money.outputs.go
@@ -141,7 +142,7 @@ jobs:
       contents: write   # the queue
     env:
       SLUG: ${{ needs.write.outputs.slug }}
-      LOOK: drawn
+      LOOK: puppet
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

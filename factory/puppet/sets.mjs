@@ -76,12 +76,12 @@ async function set(i, note) {
   const x = story.scenes[i], name = `scene-${i + 1}.py`, d = long[i]; if (kept(name) && kept(`scene-${i + 1}.report.json`) && !note) return;
   const words = tl.lines[i].words ? ` Words land at: ${tl.lines[i].words.map(([w, a]) => `${w} ${(a - from[i]).toFixed(2)}`).join(', ')}.` : '';
   const want = `${brief}\n\nHis costume and prop() are made, like this:\n${wardrobe}\n\nBuild scene ${i + 1} of ${N}, ${d.toFixed(2)} seconds long. Voice: "${x.say}"${words}\nWe see: ${x.see}\nMotion: ${x.move}\n\nAnswer with one block of code and nothing else. Build in this order: the floor and the place behind, the big thing of the scene from many parts, the crowd of small particular things around it, something large and close at one edge, what moves, the hero's acting on the words, the light, the camera.`;
-  let now = kept(name) || code(await see('set', want, [])), best = null, rep = null;
+  const had = !note && kept(name); let now = kept(name) || code(await see('set', want, [])), best = null, rep = null;
   for (let n = 0; n < 5; n++) {
     fs.writeFileSync(file(name), now); rep = (n || !note) ? await shoot(i) : json(`scene-${i + 1}.report.json`); if (n || !note) log(`set ${i + 1}: ${rep.error || `${rep.things} things in ${rep.seconds} s${rep.bad.length ? `, ${rep.bad.join('; ')}` : ', all in order'}`}`);
     if (!rep.error && (!best || rep.bad.length <= best.rep.bad.length)) best = { now, rep };
-    if (n && fine(rep)) break;
-    const why = rep.error ? `Your code does not run: ${rep.error}.` : `The picture shows your set at the start, the middle and the end. Measured: ${rep.say.join('. ')}.${rep.bad.length ? ` Wrong: ${rep.bad.join('; ')}.` : ''}${note && !n ? ` The art director says: ${note}.` : ''} Look hard. Would a stranger believe it is a photograph of a real little set, is the joke clear in one glance without sound, is the thing the line is about plain to see and standing on something, is the place full, does anything float, cut through something else, or block the view? Put right what is wrong first, then make the weakest part better.`;
+    if ((n || had) && fine(rep)) break;
+    const why = rep.error ? `Your code does not run: ${rep.error}.` : `The picture shows your set at the start, the middle and the end. Measured: ${rep.say.join('. ')}.\nWhere each thing landed, by the line of your code that made it (the picture is 1080 wide and 1920 tall, x from the left, y from the top; for a loop, the largest of them):\n${(rep.chart || []).join('\n')}\n${rep.unseen?.length ? `Never in the picture at all, so wasted or in the wrong place: lines ${rep.unseen.join(', ')}.\n` : ''}${rep.bad.length ? ` Wrong: ${rep.bad.join('; ')}.` : ''}${note && !n ? ` The art director says: ${note}.` : ''} Look hard. Would a stranger believe it is a photograph of a real little set, is the joke clear in one glance without sound, is the thing the line is about plain to see and standing on something, is the place full, does anything float, cut through something else, or block the view? Use the numbers to work out where to move things and the camera. Put right what is wrong first, then make the weakest part better.`;
     const [next, k] = patch(now, await see('reset', `${want}\n\n${why} ${EDITS}\n\n${now}`, rep.error ? [] : [file(`scene-${i + 1}.jpg`)])); log(`set ${i + 1}: ${k} corrections`);
     if (!k) { if (fine(rep)) break; continue; } now = next;
   }
@@ -95,14 +95,15 @@ const all = async (notes) => { const ends = await Promise.allSettled(story.scene
 // 3. the art director sees them side by side, before the slow and expensive photography
 const o = (p) => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false });
 const schema = o({ problems: { type: 'array', items: o({ scene: { type: 'integer' }, what: { type: 'string' }, grade: { type: 'string', enum: ['broken', 'weak', 'taste'] } }) } });
-async function judge(last) {
+async function judge(n) {
+  const last = n > 0;
   const { problems } = JSON.parse(await see('look', `${brief}\n\nThose are all ${N} sets of this film, three moments of each. You are its art director, and hard to please. The title is added later over the top of scene 1, and captions between 72 and 81 percent of the way down every picture. Say what to change, at most three things a scene, each an exact instruction to the maker (which thing, where to, how big, which colour, when). Grade each:\n` +
     'broken: an ordinary viewer would think the video is faulty or look away. His face hidden or cut off, a thing floating or cutting through another, a picture nobody could make sense of, writing that cannot be read or spills off its object, a bare or nearly empty set, something that reads as a weapon or as offensive, or a name, place, date or number in the picture that the film does not give.\n' +
     'weak: it works but is not good enough. The joke unclear with the sound off, nothing changing between the three moments, the main thing small or dull, flat light, two scenes that look alike, things that look like computer boxes and not like real objects.\ntaste: anything smaller. A scene that is right needs no entry.' + (last ? '\nThese have been corrected already and are photographed next. Grade broken only what an ordinary viewer would notice within two seconds on a phone and take for a fault.' : ''), story.scenes.map((_, i) => file(`scene-${i + 1}.jpg`)), schema));
-  const notes = {}; for (const p of problems) { log(`${p.grade}: scene ${p.scene}: ${p.what}`); if (p.grade === 'broken' || (!last && p.grade === 'weak')) notes[p.scene] = [notes[p.scene], p.what].filter(Boolean).join('; '); } return notes;
+  const notes = {}; for (const p of problems) { log(`${p.grade}: scene ${p.scene}: ${p.what}`); if (p.grade === 'broken' || (n < 2 && p.grade === 'weak')) notes[p.scene] = [notes[p.scene], p.what].filter(Boolean).join('; '); } return notes;
 }
 try {
   await all();
-  for (let n = json('looked.json')?.n || 0; n < 3; n++) { const notes = await judge(n > 0); if (!Object.keys(notes).length) break; if (n === 2) throw new Error('still broken after two rounds of corrections'); await all(notes); fs.writeFileSync(file('looked.json'), JSON.stringify({ n: n + 1 })); }
+  for (let n = json('looked.json')?.n || 0; n < 4 && !json('looked.json')?.done; n++) { const notes = await judge(n); if (!Object.keys(notes).length) { fs.writeFileSync(file('looked.json'), JSON.stringify({ n, done: true })); break; } if (n === 3) throw new Error('still broken after three rounds of corrections'); await all(notes); fs.writeFileSync(file('looked.json'), JSON.stringify({ n: n + 1 })); }
 } catch (e) { console.error(e.message); process.exitCode = 1; }
 log(`${spent.length} answers, ${spent.reduce((a, r) => a + (r.output || 0), 0)} tokens written, $${spent.reduce((a, r) => a + r.usd, 0).toFixed(2)}`);
