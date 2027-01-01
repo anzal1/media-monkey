@@ -24,8 +24,8 @@ const { problems } = JSON.parse(await ask({ label: 'look', batch: true, schema, 
     'taste: anything smaller. A scene that is right needs no entry.' + (process.argv[4] === 'first' ? '' : '\nThis film has been corrected already and goes out next. Grade broken only what an ordinary viewer would notice within two seconds on a phone and take for a fault.') },
 ] }));
 for (const p of problems) console.log(`${p.grade}: scene ${p.scene}: ${p.what}`);
-const notes = {}, todo = problems.filter((p) => p.grade !== 'taste'), broken = new Set(problems.filter((p) => p.grade === 'broken').map((p) => p.scene));
+const first = process.argv[4] === 'first', notes = {}, todo = problems.filter((p) => p.grade === 'broken' || (first && p.grade === 'weak')), broken = new Set(problems.filter((p) => p.grade === 'broken').map((p) => p.scene));
 for (const p of todo) notes[p.scene] = [notes[p.scene], p.what].filter(Boolean).join('; ');
 fs.writeFileSync(path.join(dir, 'notes.json'), JSON.stringify(notes, null, 1));
-const wrong = process.argv[4] === 'first' ? Object.keys(notes).length : broken.size;      // the first look sends back what is weak too; after that only what is broken stops a film
+const wrong = first ? Object.keys(notes).length : broken.size;      // the first look sends back what is weak too; after that only what is broken stops a film
 console.log(wrong ? `${wrong} scenes to put right` : 'looks fine'); process.exit(wrong ? 1 : 0);
