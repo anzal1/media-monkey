@@ -1,0 +1,15 @@
+In 1994 Thomas Nicely, a maths professor at Lynchburg College in Virginia, noticed his new Pentium giving slightly wrong answers while summing reciprocals of primes.
+
+Tim Coe later found the famous case: 4195835 divided by 3145727 should give 1.333820 and the chip said 1.333739. Wrong in the fifth significant digit.
+
+The chip looked up partial answers in a table of 1066 entries. Five were missing.
+
+Intel said a typical spreadsheet user would hit the error once every 27,000 years. IBM did its own sums and halted Pentium shipments. Intel offered to replace every chip and took a 475 million dollar charge. Some flawed chips became keychains.
+
+The useful part: a rare bug is never rare once you multiply it by every user and every run. Do that sum before deciding it can wait.
+
+What is the rarest bug you ever saw happen twice in one week?
+
+#computerhistory #pentium #bugs #intel #softwareengineering
+
+Source: https://en.wikipedia.org/wiki/Pentium_FDIV_bug

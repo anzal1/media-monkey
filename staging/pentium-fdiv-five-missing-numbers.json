@@ -1,0 +1,18 @@
+{
+  "slug": "pentium-fdiv-five-missing-numbers",
+  "topic": "The 1994 Pentium FDIV bug: five missing entries in a division lookup table cost Intel about 475 million dollars",
+  "hook": "FIVE MISSING NUMBERS",
+  "title": "Five missing numbers cost Intel nearly half a billion",
+  "descriptionFile": "pentium-fdiv-five-missing-numbers.youtube.txt",
+  "tags": [
+    "computerhistory",
+    "pentium",
+    "bugs",
+    "intel",
+    "softwareengineering",
+    "math"
+  ],
+  "coverMs": 1000,
+  "lane": "tech",
+  "look": "Airbrushed Arcade Cabinet Side Art; the hero: A small monkey traveller in a silver cleanroom bunny suit with the hood pushed back, a rubber APPROVED stamp clipped to the belt, a proud and utterly unflappabl; music: musicbox"
+}
