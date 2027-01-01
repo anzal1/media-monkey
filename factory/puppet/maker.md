@@ -43,7 +43,7 @@ prop() gives a fresh copy of the film's running object.
 - light(turn, up, power=1, color='warm', soft=.15): a lamp outside the picture. turn 0 is over our shoulder, 90 from the right, 180 from behind, -90 from the left. Colours: candle lamp warm white day moon neon screen, or '#rrggbb'. soft .03 is hard sun, .5 is a cloudy window
 - bulb(x, y, z, power=1, color='lamp') a small light in the picture: put one inside every lamp, flame or screen you build. .flicker(.25). Any light: .keys([(seconds, 0 to 1), ...])
 - sparkle(20) far lights that turn to soft discs, for evenings and nights
-One strong main light from the side or behind-side (turn 40 to 80 or -40 to -80, up 20 to 50), a weaker one of the other colour from behind (turn 150 or -150) to draw his edge, and the sky low. Never light from the front. Exposure is set for you: mood = 'day', 'evening' or 'night'.
+One strong main light from the side or behind-side (turn 40 to 80 or -40 to -80, up 20 to 50), a weaker one of the other colour from behind (turn 150 or -150) to draw his edge, and the sky low. Never light from the front, but his face must catch it: the main light comes from the side he looks towards, and in a night scene a lamp, candle or window near him lights it. Exposure is set for you: mood = 'day', 'evening' or 'night'.
 
 ## The camera
 camera = Lens([dict(t=0, look=(0,0,2), high=6, turn=20, up=10), dict(t=d, ...)], mm=50, blur=.06, focus='hero')

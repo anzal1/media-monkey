@@ -68,6 +68,9 @@ def look(sc, hero, cam, t):
     f = hero.neck.matrix_world.to_quaternion() @ V((0, -1, 0)); away = math.degrees(f.angle(c.location - eye)); say += f', his face turned {away:.0f} degrees from the lens'
     if not (60 < x < 1020 and 120 < y < 1380): bad.append(f'at {t:.1f} s his face is out of the picture or under the captions, at ({x:.0f}, {y:.0f})')
     elif x - .36 * size < 0 or x + .36 * size > 1080: bad.append(f'at {t:.1f} s part of his head is cut off at the {"left" if x < 540 else "right"} edge: his eyes are at x {x:.0f} and his head is {size:.0f} wide')
+    soft = c.data.dof.focus_distance; soft = cam.blur * abs(-p.z - soft) / -p.z * 1920
+    say += f', out of focus by {soft:.0f} px'
+    if soft > 15: bad.append(f'at {t:.1f} s he is out of focus by {soft:.0f} px: keep the focus on him')
     near = n = 0; m = c.matrix_world
     for u in range(8):
         for w in range(14):
@@ -85,8 +88,14 @@ def look(sc, hero, cam, t):
     return say, bad
 
 
-def burnt(rep, name, t):
-    im = bpy.data.images.load(name); a = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(a); a = a.reshape(im.size[1], im.size[0], -1)[::-1, :, :3].min(2); bpy.data.images.remove(im); w = a > .90
+def burnt(rep, name, t, hero, cam):
+    im = bpy.data.images.load(name); a = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(a); a = a.reshape(im.size[1], im.size[0], -1)[::-1, :, :3]; bpy.data.images.remove(im); light = a @ np.array([.21, .72, .07], 'f'); a = a.min(2); w = a > .90
+    c, h = cam.o, 36 / cam.c.lens; p = c.matrix_world.inverted() @ hero.eyes_at()
+    if p.z < -.05:
+        k = a.shape[1] / 1080; x, y, z = (540 + p.x / -p.z / h * 1920) * k, (960 - p.y / -p.z / h * 1920 + cam.c.shift_y * 1920) * k, 1.7 * hero.root.scale.x / -p.z / h * 1920 * k
+        face = light[int(max(0, y - .15 * z)):int(max(1, y + .35 * z)), int(max(0, x - .3 * z)):int(max(1, x + .3 * z))]
+        if face.size: lit = float(np.percentile(face, 75)); rep['say'].append(f'{t:.1f} s: the light parts of his face come out at {lit:.2f} (0 black, 1 white)')
+        if face.size and lit < .12: rep['bad'].append(f'at {t:.1f} s his face is in the dark, {lit:.2f} where .2 to .4 is good: bring the main light round to the side he looks towards, or stand a warm bulb near his face')
     if w.mean() > .05: ys, xs = np.nonzero(w); k = 1080 / a.shape[1]; rep['bad'].append(f'at {t:.1f} s {w.mean() * 100:.0f} percent of the picture is burnt white, around x {np.median(xs) * k:.0f}, y {np.median(ys) * k:.0f}: darken that colour or turn the light away')
 
 
@@ -138,7 +147,7 @@ if mode == 'check':
         if sum(a > 65 for a in away) > 2: rep['bad'].append('we hardly see his face: it is turned more than 65 degrees from the lens in most of the scene')
         if space.get('tiny'): rep['bad'] = [b for b in rep['bad'] if 'feet' in b]
         kit.still = True; rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(int(args[3]) if len(args) > 3 else 40, 20, rep['ev'])
-        for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True); burnt(rep, sc.render.filepath, t)
+        for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True); burnt(rep, sc.render.filepath, t, hero, cam)
         rep['things'] = len(sc.objects); rep['chart'], rep['unseen'] = chart(sc, cam, pose, ts)
     except Exception as e:
         rep['error'] = f'{type(e).__name__}: {e}'; rows = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith('.py') and f.filename.split('/')[-1].startswith(('scene-', 'hero'))]
