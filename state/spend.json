@@ -964,5 +964,19 @@
    "searches": 0,
    "usd": 0.033328
   }
+ ],
+ "53121053005-1": [
+  {
+   "date": "2027-01-01",
+   "run": "53121053005-1",
+   "label": "open batch myctktq2",
+   "model": "claude-opus-5-5",
+   "input": 0,
+   "output": 0,
+   "cacheWrite": 0,
+   "cacheRead": 0,
+   "searches": 0,
+   "usd": 0.222468
+  }
  ]
 }
