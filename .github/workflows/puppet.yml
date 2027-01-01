@@ -12,7 +12,7 @@ on:
         type: choice
         options: ["", tech, maths, habit, mind, machine]
   push:
-    branches: [revive]
+    branches: [revive, puppet-practice]
     paths: [factory/puppet/film-request.json]   # practice: makes the film, keeps it out of the queue
 
 permissions:

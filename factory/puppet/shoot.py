@@ -135,7 +135,7 @@ if mode == 'check':
         for t in [d * k for k in (.02, .25, .5, .75, .98)]:
             pose(t); s, b = look(sc, hero, cam, t); rep['say'].append(s); rep['bad'] += b
         away = [float(s.split('turned ')[1].split()[0]) for s in rep['say'] if 'turned ' in s]
-        if sum(a > 65 for a in away) > 1: rep['bad'].append('we hardly see his face: it is turned more than 65 degrees from the lens in most of the scene')
+        if sum(a > 65 for a in away) > 2: rep['bad'].append('we hardly see his face: it is turned more than 65 degrees from the lens in most of the scene')
         if space.get('tiny'): rep['bad'] = [b for b in rep['bad'] if 'feet' in b]
         kit.still = True; rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(int(args[3]) if len(args) > 3 else 40, 20, rep['ev'])
         for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True); burnt(rep, sc.render.filepath, t)
