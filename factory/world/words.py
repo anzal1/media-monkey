@@ -41,8 +41,12 @@ def align(say, path):
             i = j
         else: i += 1
     stops = [k for k, w in enumerate(ws[:-1]) if w[-1] in ',.?!;:']
-    pins = sorted(sorted(gaps, key=lambda g: g[0] - g[1])[:len(stops)])
-    if len(pins) < len(stops): stops, pins = [], []
+    # each comma takes the longest pause near where the syllables put it; a pause elsewhere is only the voice breathing
+    c = np.cumsum([weight(w) for w in ws]); pairs, last = [], 0
+    for k in stops:
+        near = [g for g in gaps if g[0] > last and abs((g[0] + g[1]) / 2 - n * c[k] / c[-1]) < 90]
+        if near: g = min(near, key=lambda g: g[0] - g[1]); pairs.append((k, g)); last = g[1]
+    stops, pins = [k for k, _ in pairs], [g for _, g in pairs]
     out, a, k0 = [], 0, 0
     for stop, (g0, g1) in list(zip(stops, pins)) + [(len(ws) - 1, (n, n))]:
         part = ws[k0:stop + 1]; c = np.cumsum([0] + [weight(w) for w in part]); e = a + (g0 - a) * c / c[-1]
@@ -58,8 +62,9 @@ if __name__ == '__main__':
     hear, n = listener(), 0
     for l in J['lines']:
         p = os.path.join(d, l['wav']); got = hear(p) if hear else []; ws = l['say'].split()
-        if len(got) == len(ws): rows = [(w, a, b) for w, (a, b) in zip(ws, got)]; n += 1
-        else: rows = align(l['say'], p)
+        rows = align(l['say'], p)
+        # the listener sometimes hangs on one word and crams the rest in at the end: far from the pauses, it is wrong
+        if len(got) == len(ws) and max(abs(a - r[1]) for (a, _), r in zip(got, rows)) < 1: rows = [(w, a, b) for w, (a, b) in zip(ws, got)]; n += 1
         end = l['end'] - l['start']; starts = [min(a, end - .05 * (len(rows) - k)) for k, (_, a, _) in enumerate(rows)]
         l['words'] = [[w, round(l['start'] + a, 2), round(l['start'] + max(a + .04, min(b, end)), 2)] for (w, _, b), a in zip(rows, starts)]
     print(f'words: {n} of {len(J["lines"])} lines timed by ear')
