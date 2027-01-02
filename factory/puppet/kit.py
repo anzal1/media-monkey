@@ -214,6 +214,7 @@ def blob(balls, m, lumps=.03, fine=.06):
     """clay: [((x, y, z), radius), ...] melted into one soft shape"""
     return Thing(_melt('blob', [(c, r, (1, 1, 1)) for c, r in balls], m, fine, 8, lumps))
 def _melt(name, bl, m, vox=.03, it=8, lumps=.03):
+    vox = max(vox, max(max(c[k] + r for c, r, _ in bl) - min(c[k] - r for c, r, _ in bl) for k in range(3)) / 110)      # as fine as its size needs: a chair at a crumb's detail takes minutes
     bm = bmesh.new()
     for c, r, s in bl: bmesh.ops.create_icosphere(bm, subdivisions=4, radius=r, matrix=M.Translation(c) @ M.Diagonal((*s, 1)))
     o = _ob(name, bm, m, 0, True); q = o.modifiers.new('r', 'REMESH'); q.mode, q.voxel_size, q.use_smooth_shade = 'VOXEL', vox, True; z = o.modifiers.new('s', 'SMOOTH'); z.iterations, z.factor = it, .6
