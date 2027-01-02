@@ -90,7 +90,12 @@ async function set(i, note) {
   if (rep.error) throw new Error(rep.error);
   if (rep.bad.length) log(`set ${i + 1} kept with: ${rep.bad.join('; ')}`);
 }
-const all = async (notes) => { const ends = await Promise.allSettled(story.scenes.map((_, i) => (notes && !notes[i + 1] ? null : twice(`set ${i + 1}`, () => set(i, notes?.[i + 1]))))); const bad = ends.map((e, i) => e.status === 'rejected' && `set ${i + 1}: ${e.reason.message}`).filter(Boolean); if (bad.length) throw new Error(bad.join('\n')); };
+// a set that was good enough to be judged is never lost: when a correction fails, the earlier one stays
+async function better(i, note) {
+  const names = ['py', 'report.json', 'jpg'].map((x) => file(`scene-${i + 1}.${x}`)), was = names.map((f) => fs.readFileSync(f));
+  try { await set(i, note); } catch (e) { if (e instanceof BudgetError) throw e; names.forEach((f, k) => fs.writeFileSync(f, was[k])); log(`set ${i + 1}: ${e.message}, so the earlier one stays`); }
+}
+const all = async (notes) => { const ends = await Promise.allSettled(story.scenes.map((_, i) => (notes && !notes[i + 1] ? null : (notes ? better(i, notes[i + 1]) : twice(`set ${i + 1}`, () => set(i)))))); const bad = ends.map((e, i) => e.status === 'rejected' && `set ${i + 1}: ${e.reason.message}`).filter(Boolean); if (bad.length) throw new Error(bad.join('\n')); };
 
 // 3. the art director sees them side by side, before the slow and expensive photography
 const o = (p) => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false });
@@ -104,6 +109,6 @@ async function judge(n) {
 }
 try {
   await all();
-  for (let n = json('looked.json')?.n || 0; n < 4 && !json('looked.json')?.done; n++) { const notes = await judge(n); if (!Object.keys(notes).length) { fs.writeFileSync(file('looked.json'), JSON.stringify({ n, done: true })); break; } if (n === 3) { if (Object.keys(notes).length > 1) throw new Error('still broken after three rounds of corrections'); break; } await all(notes); fs.writeFileSync(file('looked.json'), JSON.stringify({ n: n + 1 })); }
+  for (let n = json('looked.json')?.n || 0; n < 4 && !json('looked.json')?.done; n++) { const notes = await judge(n); if (!Object.keys(notes).length) { fs.writeFileSync(file('looked.json'), JSON.stringify({ n, done: true })); break; } if (n === 3) { if (Object.keys(notes).length > 1) throw new Error('still broken after three rounds of corrections'); break; } fs.writeFileSync(file('looked.json'), JSON.stringify({ n: n + 1 })); await all(notes); }
 } catch (e) { console.error(e.message); process.exitCode = 1; }
 log(`${spent.length} answers, ${spent.reduce((a, r) => a + (r.output || 0), 0)} tokens written, $${spent.reduce((a, r) => a + r.usd, 0).toFixed(2)}`);
