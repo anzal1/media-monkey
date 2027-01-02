@@ -1,0 +1,13 @@
+You can bite a big chunk out of a QR code and your phone will still read it.
+
+Denso Wave invented the QR code in 1994 to track car parts on greasy factory floors. They knew codes would get dirty and torn, so they built in maths from 1960 by Irving Reed and Gustave Solomon. Compact discs used the same maths so scratched discs still play, and so did Voyager when it sent home pictures of Neptune.
+
+A QR code has four settings. The lowest can rebuild about 7 percent of the code. The highest can rebuild about 30 percent, because most of the code is spare data.
+
+If you make one: pick the highest level, put your logo in the middle, and never cover the three big squares in the corners. The phone uses those to find the code at all.
+
+What's the most beaten up QR code you've seen still work?
+
+#qrcodes #errorcorrection #reedsolomon #howthingswork #design
+
+Source: https://www.qrcode.com/en/about/error_correction.html

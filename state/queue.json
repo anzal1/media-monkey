@@ -1,5 +1,14 @@
 [
   {
+    "slug": "eat-a-third-of-a-qr-code",
+    "topic": "A QR code still scans with a big piece missing, because much of it is spare data used to rebuild the rest. The maths is Reed Solomon error correction, from 1960.",
+    "hook": "YOU CAN EAT A QR CODE",
+    "look": "A taster's round of iced biscuits, one long day; the hero: He wears a tall knitted white chef's toque that adds half his height and an apron cut from a blue striped tea towel. He is an official taster who treats every b; music: bossa",
+    "lane": "machine",
+    "added": "2027-01-02",
+    "kind": "puppet"
+  },
+  {
     "slug": "temporary-since-1728",
     "topic": "temporary fixes outlive everything: a ladder from 1728, the Eiffel Tower, a constitution, and your TODO",
     "hook": "TEMPORARY SINCE 1728",
