@@ -82,7 +82,7 @@ if (process.env.ONLY === 'hero') process.exit(0);
 // 2. every set at once
 const fine = (rep) => !rep.error && !rep.bad.length;
 async function set(i, note) {
-  const x = story.scenes[i], name = `scene-${i + 1}.py`, d = long[i]; if (kept(name) && kept(`scene-${i + 1}.report.json`) && !note) return;
+  const x = story.scenes[i], name = `scene-${i + 1}.py`, d = long[i]; if (kept(name) && json(`scene-${i + 1}.report.json`)?.ev !== undefined && kept(`scene-${i + 1}.jpg`) && !note) return;
   const words = tl.lines[i].words ? ` Words land at: ${tl.lines[i].words.map(([w, a]) => `${w} ${(a - from[i]).toFixed(2)}`).join(', ')}.` : '';
   const want = `${brief}\n\nHis costume and prop() are made, like this:\n${wardrobe}\n\nBuild scene ${i + 1} of ${N}, ${d.toFixed(2)} seconds long. Voice: "${x.say}"${words}\nWe see: ${x.see}\nMotion: ${x.move}\n\nAnswer with one block of code and nothing else. Build in this order: the floor and the place behind, the big thing of the scene from many parts, the crowd of small particular things around it, something large and close at one edge, what moves, the hero's acting on the words, the light, the camera.`;
   const had = !note && kept(name); let now = kept(name) || code(await see('set', want, [])), best = null, rep = null;
