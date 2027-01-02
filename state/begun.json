@@ -1,0 +1,8 @@
+[
+ {
+  "slug": "eat-a-third-of-a-qr-code",
+  "topic": "A QR code still scans with a big piece missing, because much of it is spare data used to rebuild the rest. The maths is Reed Solomon error correction, from 1960.",
+  "hook": "YOU CAN EAT A QR CODE",
+  "lane": "machine"
+ }
+]
