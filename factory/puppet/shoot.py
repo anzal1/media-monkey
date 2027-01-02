@@ -124,7 +124,7 @@ def chart(sc, cam, pose, ts):
 def expose(sc, pose, ts, mood):
     """meters the light like a camera would, so no set comes out too dark or washed out"""
     import numpy as np
-    want = {'day': .33, 'evening': .26, 'night': .18}.get(mood, .28); r = sc.render; kit.develop(10, 16); r.image_settings.file_format = 'OPEN_EXR'; ims = []
+    want = {'day': .33, 'evening': .26, 'night': .18}.get(mood, .28); r = sc.render; kit.develop(10, 16, 0, 8); r.image_settings.file_format = 'OPEN_EXR'; ims = []
     for n, t in enumerate(ts): pose(t); r.filepath = f'{D}/meter-{os.getpid()}-{n}.exr'; bpy.ops.render.render(write_still=True); ims.append(bpy.data.images.load(r.filepath))
     ev = 0; r.image_settings.file_format = 'PNG'; png = f'{D}/meter-{os.getpid()}.png'
     for _ in range(6):
@@ -146,9 +146,13 @@ if mode == 'check':
         away = [float(s.split('turned ')[1].split()[0]) for s in rep['say'] if 'turned ' in s]
         if sum(a > 65 for a in away) > 2: rep['bad'].append('we hardly see his face: it is turned more than 65 degrees from the lens in most of the scene')
         if space.get('tiny'): rep['bad'] = [b for b in rep['bad'] if 'feet' in b]
-        kit.still = True; rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(int(args[3]) if len(args) > 3 else 40, 20, rep['ev'])
+        fast = os.uname().sysname == 'Darwin'; print(f'MEASURED {time.time() - t0:.0f}s', rep['bad'], flush=True)
+        if rep['bad'] and 'photo' not in args:      # the faults are known: correcting them comes first, a picture costs minutes on a small machine
+            rep['chart'], rep['unseen'] = chart(sc, cam, pose, ts); rep['blind'] = True; raise StopIteration
+        kit.still = True; rep['ev'] = expose(sc, pose, [d * .3, d * .8], space.get('mood', 'evening')); kit.develop(*((40, 20) if fast else (34, 14)), rep['ev'], 30)
         for n, t in enumerate(ts): pose(t); sc.render.filepath = f'{D}/scene-{i + 1}-{n}.png'; bpy.ops.render.render(write_still=True); burnt(rep, sc.render.filepath, t, hero, cam)
         rep['things'] = len(sc.objects); rep['chart'], rep['unseen'] = chart(sc, cam, pose, ts)
+    except StopIteration: pass
     except Exception as e:
         rep['error'] = f'{type(e).__name__}: {e}'; rows = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith('.py') and f.filename.split('/')[-1].startswith(('scene-', 'hero'))]
         if rows: rep['error'] += f' (line {rows[-1].lineno} of {rows[-1].filename.split("/")[-1]})'
@@ -158,6 +162,6 @@ else:
     for i in range(len(L)):
         mine = [f for f in range(cut[i], cut[i + 1]) if f % parts == part and not os.path.exists(f'{out}/{f:05}.png')]
         if not mine: continue
-        sc, hero, cam, pose, _ = build(i, (cut[i + 1] - cut[i]) / FPS); kit.develop(scale, samples, load(f'scene-{i + 1}.report.json')['ev'])
+        sc, hero, cam, pose, _ = build(i, (cut[i + 1] - cut[i]) / FPS); kit.develop(scale, samples, ev=load(f'scene-{i + 1}.report.json')['ev'], most=240)
         for f in mine:
             pose((f - cut[i]) / FPS); sc.render.filepath = os.path.abspath(f'{out}/{f:05}.png'); q = time.time(); bpy.ops.render.render(write_still=True); print(f'FRAME {f} {time.time() - q:.1f}s', flush=True)

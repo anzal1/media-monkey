@@ -34,15 +34,15 @@ async function see(label, prompt, images, schema) {
 
 // the photographer: a few at a time, and the sets' code never sees this machine's keys
 const MAC = `${os.homedir()}/Applications/Blender.app/Contents/MacOS/Blender`, blender = fs.existsSync(MAC); let busy = 0; const queue = [], MANY = Number(process.env.SHOOT || 2);
-export async function shoot(i) {
+export async function shoot(i, photo) {
   if (busy >= MANY) await new Promise((r) => queue.push(r)); busy++;
   try {
-    const args = ['check', path.resolve(dir), String(i + 1), process.env.DRAFT || '40'], env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'pythonLocation'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+    const args = ['check', path.resolve(dir), String(i + 1), ...(photo ? ['photo'] : [])], env = Object.fromEntries(['PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'pythonLocation'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
     fs.rmSync(file(`scene-${i + 1}.report.json`), { force: true });
-    const out = await new Promise((r) => { const c = spawn('nice', blender ? [MAC, '-b', '--factory-startup', '-P', path.join(HERE, 'shoot.py'), '--', ...args] : ['python3', path.join(HERE, 'shoot.py'), ...args], { env, timeout: 600_000 }); let o = ''; c.stdout.on('data', (d) => { o += d; }); c.stderr.on('data', (d) => { o += d; }); c.on('close', () => r(o)); });
-    const rep = json(`scene-${i + 1}.report.json`) || { error: `the photographer gave up: ${out.slice(-300)}`, bad: [], say: [] };
-    if (!rep.error) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file(`scene-${i + 1}-%d.png`), '-vf', 'scale=420:-2,tile=3x1:padding=6', '-frames:v', '1', '-q:v', '3', '-update', '1', file(`scene-${i + 1}.jpg`)]);
-    return rep;
+    const out = await new Promise((r) => { const c = spawn('nice', blender ? [MAC, '-b', '--factory-startup', '-P', path.join(HERE, 'shoot.py'), '--', ...args] : ['python3', path.join(HERE, 'shoot.py'), ...args], { env, timeout: 900_000 }); let o = ''; c.stdout.on('data', (d) => { o += d; }); c.stderr.on('data', (d) => { o += d; }); c.on('close', () => r(o)); });
+    const rep = json(`scene-${i + 1}.report.json`); if (!rep) throw new Error(`the photographer gave up on scene ${i + 1}: ${out.slice(-300)}`);      // the machine's fault, never a reason to correct the set
+    if (!rep.error && !rep.blind) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file(`scene-${i + 1}-%d.png`), '-vf', 'scale=420:-2,tile=3x1:padding=6', '-frames:v', '1', '-q:v', '3', '-update', '1', file(`scene-${i + 1}.jpg`)]);
+    log(`photo ${i + 1}: ${(out.match(/MEASURED \d+s/) || [''])[0].toLowerCase()}${rep.blind ? ', no picture' : ''}, ${rep.seconds} s in all`); return rep;
   } finally { busy--; queue.shift()?.(); }
 }
 
@@ -58,7 +58,7 @@ const wardrobe = kept('hero.py') || await twice('costume', async () => {
   fs.writeFileSync(file('hero.py'), code(await see('dress', want, [])));
   const old = { s: kept('scene-1.py'), r: kept('scene-1.report.json') }; let now = kept('hero.py'), rep;
   for (let n = 0; n < 4; n++) {
-    fs.writeFileSync(file('hero.py'), now); fs.writeFileSync(file('scene-1.py'), stand); rep = await shoot(0); log(`costume made${rep.error ? `: ${rep.error}` : ''}`);
+    fs.writeFileSync(file('hero.py'), now); fs.writeFileSync(file('scene-1.py'), stand); rep = await shoot(0, true); log(`costume made${rep.error ? `: ${rep.error}` : ''}`);
     if (!rep.error) fs.copyFileSync(file('scene-1.jpg'), file('hero.jpg'));
     if (!rep.error && n) break;
     const [next, k] = patch(now, await see('reset', `${want}\n\n${rep.error ? `Your code does not run: ${rep.error}.` : 'The picture shows him from three sides, with the running object beside him and a half-size one in his hand. Look hard, as the puppet maker: does the costume sit on him and not float or sink, can you see his whole face, does it read at thumb size, is the object recognisable at once and lovely?'} ${EDITS}\n\n${now}`, rep.error ? [] : [file('hero.jpg')])); log(`costume: ${k} corrections`); if (!k && !rep.error) break; now = next;
@@ -81,12 +81,12 @@ async function set(i, note) {
     fs.writeFileSync(file(name), now); rep = (n || !note) ? await shoot(i) : json(`scene-${i + 1}.report.json`); if (n || !note) log(`set ${i + 1}: ${rep.error || `${rep.things} things in ${rep.seconds} s${rep.bad.length ? `, ${rep.bad.join('; ')}` : ', all in order'}`}`);
     if (!rep.error && (!best || rep.bad.length <= best.rep.bad.length)) best = { now, rep };
     if ((n || had) && fine(rep)) break;
-    const why = rep.error ? `Your code does not run: ${rep.error}.` : `The picture shows your set at the start, the middle and the end. Measured: ${rep.say.join('. ')}.\nWhere each thing landed, by the line of your code that made it (the picture is 1080 wide and 1920 tall, x from the left, y from the top; for a loop, the largest of them):\n${(rep.chart || []).join('\n')}\n${rep.unseen?.length ? `Never in the picture at all, so wasted or in the wrong place: lines ${rep.unseen.join(', ')}.\n` : ''}${rep.bad.length ? ` Wrong: ${rep.bad.join('; ')}.` : ''}${note && !n ? ` The art director says: ${note}.` : ''} Look hard. Would a stranger believe it is a photograph of a real little set, is the joke clear in one glance without sound, is the thing the line is about plain to see and standing on something, is the place full, does anything float, cut through something else, or block the view? Use the numbers to work out where to move things and the camera. Put right what is wrong first, then make the weakest part better.`;
-    const [next, k] = patch(now, await see('reset', `${want}\n\n${why} ${EDITS}\n\n${now}`, rep.error ? [] : [file(`scene-${i + 1}.jpg`)])); log(`set ${i + 1}: ${k} corrections`);
+    const why = rep.error ? `Your code does not run: ${rep.error}.` : `${rep.blind ? 'No picture was taken yet, because measuring already shows faults.' : 'The picture shows your set at the start, the middle and the end.'} Measured: ${rep.say.join('. ')}.\nWhere each thing landed, by the line of your code that made it (the picture is 1080 wide and 1920 tall, x from the left, y from the top; for a loop, the largest of them):\n${(rep.chart || []).join('\n')}\n${rep.unseen?.length ? `Never in the picture at all, so wasted or in the wrong place: lines ${rep.unseen.join(', ')}.\n` : ''}${rep.bad.length ? ` Wrong: ${rep.bad.join('; ')}.` : ''}${note && !n ? ` The art director says: ${note}.` : ''} Look hard. Would a stranger believe it is a photograph of a real little set, is the joke clear in one glance without sound, is the thing the line is about plain to see and standing on something, is the place full, does anything float, cut through something else, or block the view? Use the numbers to work out where to move things and the camera. Put right what is wrong first, then make the weakest part better.`;
+    const [next, k] = patch(now, await see('reset', `${want}\n\n${why} ${EDITS}\n\n${now}`, rep.error || rep.blind ? [] : [file(`scene-${i + 1}.jpg`)])); log(`set ${i + 1}: ${k} corrections`);
     if (!k) { if (fine(rep)) break; continue; } now = next;
   }
   if (!best) throw new Error(rep.error);
-  if (best.now !== now || rep.error) { fs.writeFileSync(file(name), best.now); rep = await shoot(i); }
+  if (best.now !== now || rep.error || rep.blind) { fs.writeFileSync(file(name), best.now); rep = await shoot(i, true); }
   if (rep.error) throw new Error(rep.error);
   if (rep.bad.length) log(`set ${i + 1} kept with: ${rep.bad.join('; ')}`);
 }

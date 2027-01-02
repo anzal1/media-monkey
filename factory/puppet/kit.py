@@ -355,10 +355,11 @@ class Lens:
         f = key(t, s.focus) if isinstance(s.focus, list) else look if s.focus == 'look' else eyes; z = max(.2, (V(f) - at).dot(ax)); s.c.dof.focus_distance = z; s.c.dof.aperture_fstop = max(.005, (s.c.lens ** 2) * 1e-3 / (z * 36 * max(.002, s.blur)))
 
 
-def develop(scale=100, samples=24, ev=0.):
+def develop(scale=100, samples=24, ev=0., most=0):
+    """most: seconds a picture may take; the denoiser makes the best of what there is by then"""
     r = sc.render; r.engine = 'CYCLES'; cy = sc.cycles
     if os.uname().sysname == 'Darwin':
         pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices(); cy.device = 'GPU'
         for d in pr.devices: d.use = d.type == 'METAL'
-    r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, scale; cy.samples = samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .02; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces = 8; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 6
+    r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, scale; cy.samples = samples; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .02; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces = 8; cy.time_limit = most; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 6
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = LOOK; sc.view_settings.exposure = ev; r.image_settings.file_format = 'PNG'; r.use_persistent_data = True
