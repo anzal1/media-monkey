@@ -21,12 +21,21 @@ function patch(text, edits) {
   return [text, n];
 }
 const picture = (f) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(f).toString('base64') } });
+// small corrections go to a cheaper model; if it cannot answer here, the one that builds the sets does them
+const BUILDER = JSON.parse(fs.readFileSync(path.join(HERE, '../config.json'), 'utf8')).llm.set.model; let instead;
+async function see(label, ...rest) {
+  if (label !== 'reset' || instead) return show(label, instead && label === 'reset' ? BUILDER : undefined, ...rest);
+  try { return await show(label, undefined, ...rest); } catch (e) {
+    if (e instanceof BudgetError || /stopped early/.test(e.message)) throw e;
+    log(`the cheaper model could not answer (${e.message.slice(0, 120)}), so ${BUILDER} does the corrections`); instead = true; return show(label, BUILDER, ...rest);
+  }
+}
 /** Shows Claude pictures and asks for text back. On a laptop the local command line reads the pictures itself. */
-async function see(label, prompt, images, schema) {
-  if (!images.length) return ask({ label, batch: true, system: guide, prompt, schema });
-  if (process.env.MEDIAMONKEY_LLM !== 'cli') return ask({ label, batch: true, system: guide, schema, prompt: [...images.flatMap((f, i) => [...(images.length > 1 ? [{ type: 'text', text: `Scene ${i + 1}` }] : []), picture(f)]), { type: 'text', text: prompt }] });
-  const env = { ...process.env }, { model, effort } = JSON.parse(fs.readFileSync(path.join(HERE, '../config.json'), 'utf8')).llm[label]; delete env.CLAUDECODE; delete env.ANTHROPIC_API_KEY;
-  const r = await new Promise((ok, no) => { const c = spawn('claude', ['-p', '--output-format', 'json', '--model', model, '--effort', effort, '--system-prompt', guide, '--tools', 'Read', '--allowedTools', 'Read', '--add-dir', path.resolve(dir), ...(schema ? ['--json-schema', JSON.stringify(schema)] : []), '--no-session-persistence', '--safe-mode'], { env, cwd: os.tmpdir(), timeout: 900_000 });
+async function show(label, model, prompt, images, schema) {
+  if (!images.length) return ask({ label, model, batch: true, system: guide, prompt, schema });
+  if (process.env.MEDIAMONKEY_LLM !== 'cli') return ask({ label, model, batch: true, system: guide, schema, prompt: [...images.flatMap((f, i) => [...(images.length > 1 ? [{ type: 'text', text: `Scene ${i + 1}` }] : []), picture(f)]), { type: 'text', text: prompt }] });
+  const env = { ...process.env }, { model: usual, effort } = JSON.parse(fs.readFileSync(path.join(HERE, '../config.json'), 'utf8')).llm[label]; delete env.CLAUDECODE; delete env.ANTHROPIC_API_KEY;
+  const r = await new Promise((ok, no) => { const c = spawn('claude', ['-p', '--output-format', 'json', '--model', model || usual, '--effort', effort, '--system-prompt', guide, '--tools', 'Read', '--allowedTools', 'Read', '--add-dir', path.resolve(dir), ...(schema ? ['--json-schema', JSON.stringify(schema)] : []), '--no-session-persistence', '--safe-mode'], { env, cwd: os.tmpdir(), timeout: 900_000 });
     let o = ''; c.stdout.on('data', (d) => { o += d; }); c.on('close', () => { try { ok(JSON.parse(o)); } catch { no(new Error(o.slice(0, 200))); } }); c.stdin.end(`First read the picture${images.length > 1 ? 's, one for each scene in order' : ''}: ${images.map((f) => path.resolve(f)).join(' , ')}\n\n${prompt}`); });
   for (const [m, u] of Object.entries(r.modelUsage || {})) spent.push({ label, model: m, output: u.outputTokens, usd: u.costUSD || 0 });
   return r.structured_output ? JSON.stringify(r.structured_output) : String(r.result || '');
