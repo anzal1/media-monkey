@@ -25,7 +25,7 @@ defaults:
   run: { shell: bash }   # stops at the first failure, inside pipes too
 
 concurrency:
-  group: puppet   # one film at a time
+  group: puppet-${{ github.ref_name }}   # one film at a time, and a practice beside it
   cancel-in-progress: false
 
 jobs:

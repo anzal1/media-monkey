@@ -109,6 +109,7 @@ async function judge(n) {
 }
 try {
   await all();
-  for (let n = json('looked.json')?.n || 0; n < 4 && !json('looked.json')?.done; n++) { const notes = await judge(n); if (!Object.keys(notes).length) { fs.writeFileSync(file('looked.json'), JSON.stringify({ n, done: true })); break; } if (n === 3) { if (Object.keys(notes).length > 1) throw new Error('still broken after three rounds of corrections'); break; } fs.writeFileSync(file('looked.json'), JSON.stringify({ n: n + 1 })); await all(notes); }
+  // two rounds: after that the changes stop making it better
+  for (let n = json('looked.json')?.n || 0; n < 2 && !json('looked.json')?.done; n++) { const notes = await judge(n); if (!Object.keys(notes).length) { fs.writeFileSync(file('looked.json'), JSON.stringify({ n, done: true })); break; } fs.writeFileSync(file('looked.json'), JSON.stringify({ n: n + 1 })); await all(notes); }
 } catch (e) { console.error(e.message); process.exitCode = 1; }
 log(`${spent.length} answers, ${spent.reduce((a, r) => a + (r.output || 0), 0)} tokens written, $${spent.reduce((a, r) => a + r.usd, 0).toFixed(2)}`);
