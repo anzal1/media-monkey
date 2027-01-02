@@ -59,8 +59,9 @@ jobs:
           git fetch -q --depth 1 origin reels
           git show origin/reels:state/history.json > "$RUNNER_TEMP/history.json"
           git show origin/reels:state/queue.json > "$RUNNER_TEMP/queue.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/queue.json"
+          git show origin/reels:state/begun.json > "$RUNNER_TEMP/begun.json" 2>/dev/null || echo "[]" > "$RUNNER_TEMP/begun.json"      # films started but not finished: their subjects are taken too
           node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
-          { echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json"; echo "MEDIAMONKEY_QUEUE=$RUNNER_TEMP/queue.json"
+          { echo "MEDIAMONKEY_HISTORY=$RUNNER_TEMP/history.json"; echo "MEDIAMONKEY_QUEUE=$RUNNER_TEMP/queue.json"; echo "MEDIAMONKEY_BEGUN=$RUNNER_TEMP/begun.json"
             echo "MEDIAMONKEY_LEDGER=$RUNNER_TEMP/spend.json"; echo "MEDIAMONKEY_RUN_ID=${{ github.run_id }}-${{ github.run_attempt }}"; } >> "$GITHUB_ENV"
           echo "go=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
@@ -95,6 +96,8 @@ jobs:
           export LANE="${LANE:-$([ "${{ github.event_name }}" != push ] || jq -r '.lane // ""' factory/puppet/film-request.json)}"
           [ -f work/story.json ] || node factory/invent/story.mjs work ${IDEA:+"$IDEA"}
           echo "slug=$(jq -r .slug work/story.json)" >> "$GITHUB_OUTPUT"
+          export MINE="$PWD/work/story.json"
+          factory/push-state.sh "begun: $(jq -r .slug work/story.json)" 'node "$REPO/factory/state.mjs" begun state/begun.json "$MINE"'
       - name: Voice
         if: steps.story.outputs.slug
         run: '[ -d work/voice ] || node factory/world/voice.mjs work/story.json work/voice'

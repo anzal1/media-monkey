@@ -67,6 +67,10 @@ const kv = (pairs) => Object.fromEntries(pairs.filter((p) => p.includes('=')).ma
 }));
 
 function main([cmd, target, ...rest]) {
+  if (cmd === 'begun') {      // a film was started: nobody takes its subject again, even if it never gets finished
+    const { slug, topic, hook, lane } = JSON.parse(fs.readFileSync(rest[0], 'utf8')); saveJson(target, [...read(target).filter((x) => x.slug !== slug), { slug, topic, hook, lane }].slice(-60));
+    return;
+  }
   if (cmd === 'ledger-load') {
     const ledger = branchLedger();
     saveJson(target, ledger);

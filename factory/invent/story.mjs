@@ -44,7 +44,7 @@ export const rules = () => (PUPPET ? read('writer.md').split('## The look')[0] +
 
 const PAUSE = (n) => Array.from({ length: n }, (_, i) => (i === n - 1 ? 1.3 : i === n - 3 ? 0.6 : 0.5));      // longest where it lands
 export async function write(idea, { log = console.log } = {}) {
-  const past = [...readHistory(), ...readQueue()], taken = new Set(past.map((h) => h.slug)), looks = past.filter((h) => h.look).slice(-20).map((h) => h.look);
+  const begun = process.env.MEDIAMONKEY_BEGUN, past = [...readHistory(), ...readQueue(), ...(begun && fs.existsSync(begun) ? JSON.parse(fs.readFileSync(begun, 'utf8')) : [])], taken = new Set(past.map((h) => h.slug)), looks = past.filter((h) => h.look).slice(-20).map((h) => h.look);
   const used = past.map((h) => h.topic).filter(Boolean).slice(-150);
   const lane = LANES[process.env.LANE] ? process.env.LANE : nextLane(past);
   const first = (idea ? `Write the film: ${idea}` : `This one is about ${LANES[lane]}.\n\nFind the idea yourself. Think of ten, each resting on facts you are sure of. Drop the ones everyone has already seen a video about, and the ones that are merely interesting. Write the one whose first line would stop a stranger, and that they would send to somebody without adding a word.`) +
