@@ -40,7 +40,7 @@ const went = (slug, t) => ({ slug, source: 'world', publishedAt: `2026-12-${t}:0
 
 test('three films go out a day, oldest first, each slot once, and never the same film twice', () => {
   const queue = ['a', 'b', 'c', 'd'].map((slug) => ({ slug })), history = [went('x', '29T14:30')], got = [];
-  for (let t = +at('00:10:00'); t < +new Date('2026-12-31T00:05:00Z'); t += 20 * 60e3) {      // a try every twenty minutes, all day
+  for (let t = +at('00:10:00'); t < +new Date('2026-12-31T03:00:00Z'); t += 20 * 60e3) {      // a try every twenty minutes, all day
     const n = nextPost(queue, history, new Date(t));
     if (n.slug) { got.push(`${n.slug} ${n.slot.slice(11, 16)}`); history.push({ ...went(n.slug, '30T00:00'), publishedAt: n.slot }); }
   }
@@ -93,10 +93,13 @@ test('puppet films go out before flat ones, and one is started only when it is n
   let q = [{ slug: 'flat' }]; for (const s of ['p1', 'p2']) q = add(q, { slug: s }, 'puppet'); q = add(q, { slug: 'flat 2' });
   assert.deepEqual(q.map((x) => x.slug), ['p1', 'p2', 'flat', 'flat 2']);
   const now = new Date('2027-01-02T12:00:00Z'), ran = (h, status = 'completed') => ({ status, createdAt: new Date(now - h * 36e5).toISOString() });
-  assert.equal(nextFilm(q, [], now), 'film'); assert.equal(nextFilm(q, [ran(4)], now), 'film');
-  const good = (h) => ({ ...ran(h), conclusion: 'success' }); assert.notEqual(nextFilm(q, [good(10)], now), 'film'); assert.equal(nextFilm(q, [good(12)], now), 'film');
-  for (const runs of [[ran(1)], [ran(5, 'in_progress')]]) assert.notEqual(nextFilm(q, runs, now), 'film');
-  assert.notEqual(nextFilm(Array(6).fill({ kind: 'puppet' }), [], now), 'film');
+  assert.equal(nextFilm(q, [], {}, now), 'film'); assert.equal(nextFilm(q, [ran(4)], {}, now), 'film');
+  const good = (h) => ({ ...ran(h), conclusion: 'success' }); assert.notEqual(nextFilm(q, [good(10)], {}, now), 'film'); assert.equal(nextFilm(q, [good(12)], {}, now), 'film');
+  for (const runs of [[ran(1)], [ran(5, 'in_progress')]]) assert.notEqual(nextFilm(q, runs, {}, now), 'film');
+  const spend = { r: [{ date: '2027-01-02', usd: 8.1 }] };   // 2 Jan: a run that found no money counted as a film, and the next waited 11 hours
+  assert.match(nextFilm(q, [], spend, now), /no money/); assert.equal(nextFilm(q, [], spend, new Date('2027-01-03T00:10:00Z')), 'film');
+  assert.equal(nextPost([{ slug: 'f' }], [], new Date('2027-01-02T09:30:00Z')).slug, '', 'a slot five hours off is not given away yet');
+  assert.notEqual(nextFilm(Array(6).fill({ kind: 'puppet' }), [], {}, now), 'film');
 });
 
 test('a beat every 20 to 35 minutes never lets a slot go by', () => {   // 1 Jan: GitHub's timers went quiet and one was missed

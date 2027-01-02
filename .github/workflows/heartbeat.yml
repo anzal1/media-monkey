@@ -42,7 +42,8 @@ jobs:
         if: always()
         run: |
           gh run list -w puppet.yml -b main -L 10 --json status,conclusion,createdAt > "$RUNNER_TEMP/runs.json"
-          SAY=$(node factory/beat.mjs film "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/runs.json"); echo "$SAY"
+          node factory/state.mjs ledger-load "$RUNNER_TEMP/spend.json"
+          SAY=$(node factory/beat.mjs film "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/runs.json" "$RUNNER_TEMP/spend.json"); echo "$SAY"
           [ "$SAY" != film ] || gh workflow run puppet.yml --ref main
       - name: Start the next beat
         if: always()

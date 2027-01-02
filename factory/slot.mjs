@@ -22,14 +22,15 @@ export function slotFor(cron, now = new Date()) {
 
 /** Three films a day, at 09:00, 13:00 and 20:00 in India. */
 export const SLOTS = ['03:30', '07:30', '14:30'];
-const LATE_MS = 2 * 3600e3, TAKEN_MS = 90 * 60e3;
+// Not long before the slot, so a better film finished that afternoon can still have it.
+const LATE_MS = 2 * 3600e3, TAKEN_MS = 90 * 60e3, EARLY_MS = 3600e3;
 
 /** The first slot nobody has filled. One missed by up to two hours still counts; one too far off to wait for is early. */
 export function nextSlot(history, now = new Date()) {
   const taken = history.map((h) => Date.parse(h.publishedAt)).filter(Boolean);
   for (const day of [0, 1, 2]) for (const at of SLOTS) {
     const slot = new Date(`${new Date(+now + day * 864e5).toISOString().slice(0, 10)}T${at}:00Z`);
-    if (slot - now > -LATE_MS && !taken.some((t) => Math.abs(t - slot) < TAKEN_MS)) return { slot, early: slot - now > SLOT_LEAD_MS };
+    if (slot - now > -LATE_MS && !taken.some((t) => Math.abs(t - slot) < TAKEN_MS)) return { slot, early: slot - now > EARLY_MS };
   }
   throw new Error('no free slot in three days');
 }
