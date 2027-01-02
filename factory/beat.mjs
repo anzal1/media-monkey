@@ -16,13 +16,14 @@ export function beat(queue, history, now = new Date()) {
   return new Date(n.slot) - now <= SOON_MS ? 'post' : `${n.slug} waits for ${n.slot}`;
 }
 
-const ENOUGH = 6, APART_MS = 3 * 36e5;   // films waiting; and from one start to the next, so a film that fails is not tried all day
+const ENOUGH = 6, HOUR = 36e5;   // films waiting
+// From one start to the next: two films a day, which is what the monthly limit pays for. Sooner after one that failed.
 
 export function nextFilm(queue, runs, now = new Date()) {
-  const waiting = queue.filter((q) => q.kind === 'puppet').length, last = runs.map((r) => Date.parse(r.createdAt)).sort((a, b) => b - a)[0];
+  const waiting = queue.filter((q) => q.kind === 'puppet').length, [last] = [...runs].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), apart = last?.conclusion === 'success' ? 11 : 3;
   if (waiting >= ENOUGH) return `${waiting} puppet films waiting, enough for now`;
   if (runs.some((r) => r.status !== 'completed')) return 'a puppet film is being made';
-  return last && now - last < APART_MS ? 'the last puppet film was started less than three hours ago' : 'film';
+  return last && now - Date.parse(last.createdAt) < apart * HOUR ? `the last puppet film was started less than ${apart} hours ago` : 'film';
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

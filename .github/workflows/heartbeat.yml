@@ -41,7 +41,7 @@ jobs:
       - name: Is it time to make another film
         if: always()
         run: |
-          gh run list -w puppet.yml -b main -L 10 --json status,createdAt > "$RUNNER_TEMP/runs.json"
+          gh run list -w puppet.yml -b main -L 10 --json status,conclusion,createdAt > "$RUNNER_TEMP/runs.json"
           SAY=$(node factory/beat.mjs film "$RUNNER_TEMP/queue.json" "$RUNNER_TEMP/runs.json"); echo "$SAY"
           [ "$SAY" != film ] || gh workflow run puppet.yml --ref main
       - name: Start the next beat

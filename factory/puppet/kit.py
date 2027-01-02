@@ -150,7 +150,7 @@ def mat(kind, color=None, **k):
 class Thing:
     """Anything placed on the set. at, turn and size return the thing, so they chain. keys makes it move."""
     def __init__(s, o):
-        s.o = o; s.k = {}; s.held = None; s.line = 0; things.append(s); f = sys._getframe(1)
+        s.o = o; s.k = {}; s.held = None; s.line = 0; s.stamp = False; things.append(s); f = sys._getframe(1)
         while f:      # the line of the set it was made on, outermost last, so the maker can be told where it ended up
             if f.f_code.co_filename.startswith('scene-'): s.line = f.f_lineno
             f = f.f_back
@@ -289,7 +289,7 @@ def copy(thing, x=0, y=0, z=0, turn=0, size=1):
         n = o.copy(); sc.collection.objects.link(n); n.parent = parent
         for c in o.children: dup(c, n)
         return n
-    n = dup(thing.o, thing.o.parent); n.location = (x, y, z); n.rotation_euler[2] += math.radians(turn); n.scale = [v * size for v in n.scale]; return Thing(n)
+    thing.stamp = True; n = dup(thing.o, thing.o.parent); n.location = (x, y, z); n.rotation_euler[2] += math.radians(turn); n.scale = [v * size for v in n.scale]; return Thing(n)
 def scatter(thing, many, x, y, z=0, keep=1.3, turn=180, size=.25, seed=1, flat=True):
     """copies thrown about: x and y are (from, to); keep is the clear circle around the origin; size is how much they vary"""
     q = random.Random(seed); out, tries = [], 0

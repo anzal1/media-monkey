@@ -94,6 +94,7 @@ test('puppet films go out before flat ones, and one is started only when it is n
   assert.deepEqual(q.map((x) => x.slug), ['p1', 'p2', 'flat', 'flat 2']);
   const now = new Date('2027-01-02T12:00:00Z'), ran = (h, status = 'completed') => ({ status, createdAt: new Date(now - h * 36e5).toISOString() });
   assert.equal(nextFilm(q, [], now), 'film'); assert.equal(nextFilm(q, [ran(4)], now), 'film');
+  const good = (h) => ({ ...ran(h), conclusion: 'success' }); assert.notEqual(nextFilm(q, [good(10)], now), 'film'); assert.equal(nextFilm(q, [good(12)], now), 'film');
   for (const runs of [[ran(1)], [ran(5, 'in_progress')]]) assert.notEqual(nextFilm(q, runs, now), 'film');
   assert.notEqual(nextFilm(Array(6).fill({ kind: 'puppet' }), [], now), 'film');
 });

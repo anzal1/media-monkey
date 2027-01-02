@@ -59,6 +59,9 @@ def build(i, d, fill=()):
     if not isinstance(cam, kit.Lens): raise Wrong('the scene sets no camera')
     if not sc.world: raise Wrong('the scene has no sky()')
     if len(sc.objects) > 14000: raise Wrong(f'{len(sc.objects)} things is too many, stay under 14000')
+    for x in kit.things:      # what was only made to be copied is not left standing in the middle of the set, where he is
+        if x.stamp and not x.k and not x.held and not x.o.parent and x.o.location.length < 1e-4:
+            for o in (x.o, *x.o.children_recursive): o.hide_render = True
     lift, slide = [0.], [True]; lamp = Fill(sc, hero); lamp.keys = list(fill); space['fill'] = lamp
     def pose(t):
         two = int(t * 12 + 1e-6) / 12; kit.move_flurries(two); cam.pose(t, V((0, -1, 2.5)))
@@ -116,6 +119,8 @@ def look(sc, hero, cam, t):
     if near > .3 * n: bad.append(f'at {t:.1f} s things very close to the lens cover {near * 100 // n} percent of the picture: one edge only, at most 20 percent')
     turn = c.matrix_world.to_quaternion(); k = hero.root.scale.x; hits = [o for a in (-.4, 0, .4) for b in (-.45, -.1, .15) for o in [ray(sc, c.location, eye + turn @ V((a * k, b * k, 0)), lambda o: own(o, hero) or clear(o))[0]] if o]
     if len(hits) > 3: o = max(hits, key=hits.count); bad.append(f'at {t:.1f} s his face is hidden behind a {o.name.split(".")[0]} ({o.data.materials[0].name.split(".")[0] if getattr(o.data, "materials", None) and o.data.materials and o.data.materials[0] else "plain"})')
+    hat = lambda o: any(o == q or o in q.children_recursive[:] for q in hero.worn) and not clear(o); m = hero.neck.matrix_world; e = [m @ (m.inverted() @ eye + V((a, -.02, b))) for a in (-.36, -.26, .26, .36) for b in (-.06, .08)]
+    if sum(ray(sc, c.location, q, lambda o: not hat(o))[0] is not None for q in e) > 6: bad.append(f'at {t:.1f} s what he wears on his head hides his eyes from the lens: have him look higher, tilt his head less, or lower the camera')
     fwd = c.matrix_world.to_quaternion() @ V((0, 0, -1)); o, z = ray(sc, c.location, c.location + fwd * 400, lambda o: clear(o) or o.type != 'MESH')
     if o and not own(o, hero) and z < .12 * far: bad.append(f'at {t:.1f} s the camera is jammed against a {o.name.split(".")[0]}')
     z, o = feet(sc, hero, t); say += f', feet {z:.2f} above {"nothing" if not o else "a " + o.name.split(".")[0]}'

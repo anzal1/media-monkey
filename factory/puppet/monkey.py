@@ -84,9 +84,10 @@ class Monkey:
     def hold(s, thing, hand='right', at=(0, 0, 0), turn=(0, 0, 0), frm=0, to=1e9):
         """the thing goes where the hand goes; at is how far its own origin sits from the middle of the hand"""
         s.held.append((thing, 0 if hand == 'left' else 1, V(at), tuple(map(math.radians, turn)), frm, to)); thing.held = True; return s
+    worn = ()
     def wear(s, thing, on='head'):
         """on 'head' the origin is the middle of the head, on 'body' it is the ground between the feet"""
-        thing.o.parent = s.parts[on]
+        thing.o.parent = s.parts[on]; s.worn = [*s.worn, *([thing.o] if on == 'head' else [])]
         if on == 'head': s.hat = True; thing.o.location = V(thing.o.location) + H - s.neck.location
         return s
 
