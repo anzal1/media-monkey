@@ -1,0 +1,60 @@
+{
+ "bad": [],
+ "say": [
+  "0.1 s: his head is 309 px tall with the eyes at (251, 1120), his face turned 2 degrees from the lens, out of focus by 0 px, feet -0.01 above a box",
+  "0.7 s: his head is 312 px tall with the eyes at (242, 1120), his face turned 2 degrees from the lens, out of focus by 0 px, feet -0.01 above a box",
+  "1.4 s: his head is 320 px tall with the eyes at (345, 1047), his face turned 64 degrees from the lens, out of focus by 0 px, feet -0.01 above a box",
+  "2.1 s: his head is 357 px tall with the eyes at (202, 1065), his face turned 4 degrees from the lens, out of focus by 0 px, feet -0.01 above a box",
+  "2.8 s: his head is 360 px tall with the eyes at (199, 1059), his face turned 3 degrees from the lens, out of focus by 0 px, feet -0.01 above a box",
+  "0.3 s: the light parts of his face come out at 0.25 (0 black, 1 white)",
+  "1.4 s: the light parts of his face come out at 0.25 (0 black, 1 white)",
+  "2.7 s: the light parts of his face come out at 0.26 (0 black, 1 white)"
+ ],
+ "ev": -0.65,
+ "fill": [
+  [
+   0.34,
+   1.008
+  ],
+  [
+   1.417,
+   1.805
+  ],
+  [
+   2.663,
+   1.008
+  ]
+ ],
+ "things": 544,
+ "chart": [
+  "line 7: start x -400 to 1480, y 852 to 877; middle x -400 to 1480, y 804 to 872; end x -400 to 1480, y 757 to 871",
+  "line 8: start x -400 to 1480, y -400 to 995; middle x -400 to 1480, y -400 to 1008; end x -400 to 1480, y -400 to 1030",
+  "line 9: start x 639 to 1480, y -400 to 327; middle x 740 to 1480, y -400 to 277; end x 864 to 1480, y -400 to 222",
+  "line 11: start x -400 to 243, y -400 to 1232; middle x -400 to 322, y -400 to 1159; end x -400 to 423, y -400 to 1123",
+  "line 31: start x 533 to 1249, y 95 to 1472; middle x 553 to 1340, y -9 to 1488; end x 590 to 1463, y -136 to 1509",
+  "line 35: start x 446 to 1480, y -400 to 1407; middle x 465 to 1480, y -400 to 1426; end x 501 to 1480, y -400 to 1452",
+  "line 40: start x -400 to 570, y 951 to 1375; middle x -400 to 652, y 912 to 1367; end x -400 to 756, y 871 to 1358",
+  "line 45: start x -137 to 163, y 1033 to 1148; middle x -97 to 214, y 999 to 1119; end x -39 to 285, y 964 to 1087",
+  "line 54: start x -400 to 1480, y 1235 to 2121; middle x -400 to 1480, y 1231 to 2122; end x -400 to 1480, y 1207 to 2226",
+  "line 55: start x -380 to 558, y 1178 to 1434; middle x -398 to 615, y 1148 to 1431; end x -400 to 692, y 1115 to 1428",
+  "line 57: start x 294 to 1480, y 1456 to 1740; middle x 236 to 1480, y 1478 to 1764; end x 182 to 1480, y 1506 to 1792",
+  "line 59: start x -319 to 356, y 1587 to 1863; middle x -400 to 292, y 1583 to 1902; end x -400 to 229, y 1577 to 1947",
+  "line 66: start x 960 to 987, y 1756 to 1791; middle x 959 to 990, y 1804 to 1843; end x 970 to 1005, y 1863 to 1909",
+  "line 67: start x 895 to 918, y 1472 to 1495; middle x 931 to 955, y 1482 to 1506; end x 986 to 1012, y 1494 to 1521",
+  "line 72: middle x 619 to 1055, y 449 to 789; end x 660 to 1135, y 368 to 740",
+  "line 77: middle x 616 to 636, y 1457 to 1483; end x 645 to 668, y 1459 to 1488",
+  "line 81: start x 444 to 809, y 1056 to 1437; middle x 431 to 824, y 1035 to 1445; end x 428 to 855, y 1002 to 1449"
+ ],
+ "unseen": [
+  47,
+  49,
+  51,
+  60,
+  61,
+  62,
+  65,
+  69,
+  74
+ ],
+ "seconds": 51.1
+}

@@ -1,0 +1,64 @@
+{
+ "bad": [],
+ "say": [
+  "0.1 s: his head is 613 px tall with the eyes at (269, 958), his face turned 2 degrees from the lens, out of focus by 0 px, feet 0.00 above a box",
+  "0.7 s: his head is 612 px tall with the eyes at (270, 958), his face turned 1 degrees from the lens, out of focus by 0 px, feet 0.00 above a box",
+  "1.4 s: his head is 643 px tall with the eyes at (290, 973), his face turned 2 degrees from the lens, out of focus by 0 px, feet 0.00 above a box",
+  "2.1 s: his head is 673 px tall with the eyes at (296, 990), his face turned 3 degrees from the lens, out of focus by 0 px, feet 0.00 above a box",
+  "2.7 s: his head is 684 px tall with the eyes at (299, 995), his face turned 4 degrees from the lens, out of focus by 0 px, feet 0.00 above a box",
+  "0.3 s: the light parts of his face come out at 0.21 (0 black, 1 white)",
+  "1.4 s: the light parts of his face come out at 0.21 (0 black, 1 white)",
+  "2.6 s: the light parts of his face come out at 0.20 (0 black, 1 white)"
+ ],
+ "ev": -0.72,
+ "fill": [
+  [
+   0.335,
+   1.242
+  ],
+  [
+   1.396,
+   1.195
+  ],
+  [
+   2.624,
+   1.148
+  ]
+ ],
+ "things": 368,
+ "chart": [
+  "line 44: start x -400 to 1480, y 833 to 1022; middle x -400 to 1480, y 824 to 924; end x -400 to 1480, y 802 to 836",
+  "line 45: start x -400 to 1480, y -400 to 1171; middle x -400 to 1480, y -400 to 1053; end x -400 to 1480, y -400 to 955",
+  "line 48: start x -400 to 1308, y 892 to 2320; middle x -400 to 1325, y 866 to 2320; end x -400 to 1363, y 824 to 2320",
+  "line 49: start x 106 to 864, y 278 to 1103; middle x 186 to 954, y 246 to 1066; end x 362 to 1152, y 196 to 1022",
+  "line 59: start x -400 to 60, y -400 to 965; middle x -400 to 133, y -400 to 919; end x -400 to 302, y 796 to 1857",
+  "line 61: start x 475 to 1480, y 821 to 1415; middle x 544 to 1480, y 811 to 1403; end x 712 to 1480, y 790 to 1383",
+  "line 73: end x -400 to 35, y 1421 to 1846",
+  "line 88: start x 1063 to 1480, y 1257 to 1515",
+  "line 92: start x 971 to 1016, y 1699 to 1742; middle x 984 to 1031, y 1771 to 1817; end x 34 to 68, y 1786 to 1828",
+  "line 100: start x 540 to 1028, y 844 to 1357; middle x 522 to 1059, y 945 to 1492; end x 560 to 1141, y 990 to 1559",
+  "line 115: start x 807 to 831, y 577 to 597; middle x 889 to 915, y 545 to 566; end x 710 to 726, y 859 to 877"
+ ],
+ "unseen": [
+  46,
+  67,
+  68,
+  74,
+  75,
+  76,
+  78,
+  79,
+  82,
+  83,
+  84,
+  85,
+  86,
+  87,
+  89,
+  90,
+  91,
+  94,
+  95
+ ],
+ "seconds": 76.6
+}

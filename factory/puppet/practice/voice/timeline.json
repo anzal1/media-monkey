@@ -1,0 +1,54 @@
+{
+ "duration": 30.283,
+ "lines": [
+  {
+   "id": "s1",
+   "say": "You can eat nearly a third of a QR code.",
+   "wav": "s1.cut.wav",
+   "start": 0.3,
+   "end": 2.437
+  },
+  {
+   "id": "s2",
+   "say": "In 1994 Denso Wave built it for car parts on greasy factory floors.",
+   "wav": "s2.cut.wav",
+   "start": 2.937,
+   "end": 7.938
+  },
+  {
+   "id": "s3",
+   "say": "The compact disc used the same trick in 1982, so a scratched disc still plays.",
+   "wav": "s3.cut.wav",
+   "start": 8.438,
+   "end": 13.141
+  },
+  {
+   "id": "s4",
+   "say": "Voyager used it to send home pictures of Neptune.",
+   "wav": "s4.cut.wav",
+   "start": 13.641,
+   "end": 16.392
+  },
+  {
+   "id": "s5",
+   "say": "Reed and Solomon worked it out in 1960. Most of a top level code is spare parts.",
+   "wav": "s5.cut.wav",
+   "start": 16.892,
+   "end": 22.186
+  },
+  {
+   "id": "s6",
+   "say": "Making one? Pick the highest level, and keep your logo off the three big squares.",
+   "wav": "s6.cut.wav",
+   "start": 22.786,
+   "end": 27.13
+  },
+  {
+   "id": "s7",
+   "say": "Those three are load bearing.",
+   "wav": "s7.cut.wav",
+   "start": 27.63,
+   "end": 28.983
+  }
+ ]
+}

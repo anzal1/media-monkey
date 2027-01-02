@@ -1,0 +1,105 @@
+{
+ "topic": "A QR code still scans with a big piece missing, because much of it is spare data used to rebuild the rest. The maths is Reed Solomon error correction, from 1960.",
+ "slug": "eat-a-third-of-a-qr-code",
+ "hook": "YOU CAN EAT A QR CODE",
+ "title": "You can eat nearly a third of a QR code and it still works",
+ "caption": "You can bite a big chunk out of a QR code and your phone will still read it.\n\nDenso Wave invented the QR code in 1994 to track car parts on greasy factory floors. They knew codes would get dirty and torn, so they built in maths from 1960 by Irving Reed and Gustave Solomon. Compact discs used the same maths so scratched discs still play, and so did Voyager when it sent home pictures of Neptune.\n\nA QR code has four settings. The lowest can rebuild about 7 percent of the code. The highest can rebuild about 30 percent, because most of the code is spare data.\n\nIf you make one: pick the highest level, put your logo in the middle, and never cover the three big squares in the corners. The phone uses those to find the code at all.\n\nWhat's the most beaten up QR code you've seen still work?",
+ "tags": [
+  "qr codes",
+  "error correction",
+  "reed solomon",
+  "how things work",
+  "design"
+ ],
+ "source": "Denso Wave, QR Code error correction feature: https://www.qrcode.com/en/about/error_correction.html",
+ "look": {
+  "name": "A taster's round of iced biscuits, one long day",
+  "rules": "Everything is real kitchen and desk stuff at true size: greaseproof paper, tin foil, sugar jars, brass nuts, a real phone, a real compact disc, glass marbles, matchboxes. Each code is piped in thick royal icing on shortbread, so every surface looks edible and a little crumbly. Warm macro light moves through one day from breakfast to bedtime, a new hour in every scene. The one strong colour is pistachio green: the icing tick on the phone and the colour of every success. The only red in the whole film is the failure at the end.",
+  "palette": [
+   "#9CC98A",
+   "#E3B872",
+   "#1C1A1A",
+   "#F6F1E7",
+   "#3E6E9E",
+   "#D8402F"
+  ]
+ },
+ "music": "bossa",
+ "hero": "He wears a tall knitted white chef's toque that adds half his height and an apron cut from a blue striped tea towel. He is an official taster who treats every bite as serious research. He chews slowly, frowns at the results and never smiles.",
+ "prop": "A thumb sized square shortbread biscuit with a black and white QR code piped on it in royal icing. It has three clear corner squares and gets one more bite out of it in every scene.",
+ "scenes": [
+  {
+   "say": "You can eat nearly a third of a QR code.",
+   "see": "A breakfast counter at 7am in butter yellow window light. A real smartphone leans upright against a sugar jar, tall as a building next to him, with its camera screen showing him and the biscuit. One neat bite is already gone from the biscuit's plain corner. Medium shot, with him and the phone screen side by side.",
+   "move": "He holds the biscuit up to the phone with both hands and keeps a dead serious face. On the word third, the phone screen flashes a big pistachio green tick."
+  },
+  {
+   "say": "In 1994 Denso Wave built it for car parts on greasy factory floors.",
+   "see": "A factory line at his size, made of corrugated cardboard, at 3pm under cold blue grey strip light. Real steel hex nuts and a real spark plug tower over him, and treacle passes for oil. He has a smear of treacle on his cheek and another on the biscuit. Close up, with his face filling a third of the frame.",
+   "move": "On the word greasy he takes a second bite and chews while staring straight at us. Behind him, on the word parts, a real hex nut rolls slowly down a cardboard ramp."
+  },
+  {
+   "say": "The compact disc used the same trick in 1982, so a scratched disc still plays.",
+   "see": "A dark walnut desk at dusk, 7pm, with violet light and a rainbow sheen. He stands on a real compact disc, a tiny figure on a huge shining plain, next to a real scratch as wide as a road. An old CD player's tray sits open behind the disc like a garage. Wide shot.",
+   "move": "He breaks a crumb off the biscuit and drops it into the scratch on the word scratched. On the word plays, the player's tray slides shut behind him."
+  },
+  {
+   "say": "Voyager used it to send home pictures of Neptune.",
+   "see": "Deep space at midnight, made of black velvet with pinprick stars in a cold navy light. A model Voyager is built from tin foil and a real tea strainer bowl for the dish, and a real blue glass marble on a hidden pin plays Neptune. He sits in the dish having a picnic, with the biscuit now visibly smaller. Medium shot.",
+   "move": "He takes a third bite and looks toward the marble. On the word Neptune, the marble slowly turns on its pin."
+  },
+  {
+   "say": "Reed and Solomon worked it out in 1960. Most of a top level code is spare parts.",
+   "see": "A jeweller's bench at 5am in misty pink dawn light. The biscuit lies under a real brass loupe that towers over him. Beside it is a real matchbox. Close up, his face filling a third of the frame and lit from below by the pink.",
+   "move": "He tilts his head at the loupe. On the words spare parts, the matchbox drawer slides open to show dozens of tiny iced black and white squares packed in neat rows."
+  },
+  {
+   "say": "Making one? Pick the highest level, and keep your logo off the three big squares.",
+   "see": "A cafe table at noon in flat white sunlight. A real paper coffee cup rises like a tower, with a printed QR sticker on it much taller than he is. He stands at its base holding a paper banana logo the size of his head. Medium shot from low down.",
+   "move": "He presses the paper banana onto the middle of the code on the word logo. On the word three, three little paper flags flip up on hinges, one on each corner square, and he points at them without expression."
+  },
+  {
+   "say": "Those three are load bearing.",
+   "see": "A bedside table at 11pm under an amber lamp, a different room from breakfast. A real phone lies propped on a paperback. The biscuit is a third gone, and a fresh bite has now taken out one of the three corner squares. Close up, with crumbs on his lip and his face filling a third of the frame.",
+   "move": "He holds the bitten biscuit up and freezes mid chew. On the word three, the phone screen turns the film's only red, then slowly tips over face down onto the book."
+  }
+ ],
+ "lane": "machine",
+ "lines": [
+  {
+   "id": "s1",
+   "say": "You can eat nearly a third of a QR code.",
+   "after": 0.5
+  },
+  {
+   "id": "s2",
+   "say": "In 1994 Denso Wave built it for car parts on greasy factory floors.",
+   "after": 0.5
+  },
+  {
+   "id": "s3",
+   "say": "The compact disc used the same trick in 1982, so a scratched disc still plays.",
+   "after": 0.5
+  },
+  {
+   "id": "s4",
+   "say": "Voyager used it to send home pictures of Neptune.",
+   "after": 0.5
+  },
+  {
+   "id": "s5",
+   "say": "Reed and Solomon worked it out in 1960. Most of a top level code is spare parts.",
+   "after": 0.6
+  },
+  {
+   "id": "s6",
+   "say": "Making one? Pick the highest level, and keep your logo off the three big squares.",
+   "after": 0.5
+  },
+  {
+   "id": "s7",
+   "say": "Those three are load bearing.",
+   "after": 1.3
+  }
+ ]
+}
